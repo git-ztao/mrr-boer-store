@@ -1,0 +1,30 @@
+{
+  "version": "1.0",
+  "scope": "argumentation scaffolding only; no scientific claim generation",
+  "grouping": {
+    "by_problem": {
+      "fields": ["problem"],
+      "keywords": ["预测", "识别", "检测", "分类", "生成", "估计", "诊断", "优化", "推荐", "解释", "鲁棒", "泛化", "效率", "可解释", "安全", "privacy", "prediction", "detection", "classification", "generation", "estimation", "optimization", "recommendation", "interpretability", "robustness", "generalization"]
+    },
+    "by_method": {
+      "fields": ["method"],
+      "keywords": ["深度学习", "神经网络", "图神经", "Transformer", "卷积", "循环网络", "注意力", "强化学习", "对比学习", "自监督", "迁移学习", "联邦学习", "贝叶斯", "因果", "物理模型", "统计模型", "启发式", "整数规划", "启发式搜索", "检索增强", "集成方法", "deep learning", "neural network", "graph neural", "transformer", "convolution", "attention", "reinforcement learning", "contrastive learning", "self-supervised", "transfer learning", "federated", "bayesian", "causal", "physics", "statistical", "heuristic", "retrieval", "ensemble"]
+    },
+    "by_technical_route": {
+      "fields": ["method", "data", "evaluation"],
+      "keywords": ["端到端", "两阶段", "多阶段", "流水线", "预训练", "微调", "联合训练", "分而治之", "仿真", "真实数据", "公开数据", "合成数据", "交叉验证", "消融", "人工评测", "用户研究", "离线评测", "在线评测", "end-to-end", "two-stage", "pipeline", "pretrain", "fine-tune", "joint training", "simulation", "real-world", "public dataset", "synthetic", "cross-validation", "ablation", "user study", "offline", "online"]
+    }
+  },
+  "comparison_axes": ["problem", "method", "data", "evaluation", "limitation"],
+  "required_work_fields": ["id", "authors", "year", "title", "venue", "problem", "method", "data", "evaluation", "limitation", "quote_locator"],
+  "required_contribution_fields": ["text", "evidence_locator"],
+  "assertion_markers": ["显著", "优于", "首次", "证明", "表明", "达到", "提升", "超过", "state-of-the-art", "SOTA", "outperform", "significant", "first", "prove", "achieve"],
+  "banned_filler_phrases": ["近年来受到广泛关注", "受到广泛关注", "日益受到重视", "具有广阔的应用前景", "取得了显著成果", "得到了广泛应用", "引起了研究者的极大兴趣", "has attracted wide attention", "has received increasing attention"],
+  "locator_hints": [":", "图", "表", "节", "Fig", "Table", "Section", "Figure", "sec", "line", "L"],
+  "coverage": {
+    "recent_window_years": 5,
+    "recent_reference": "max_year_in_inputs",
+    "key_definition": "在 background 或 gaps 中被实际引用的工作",
+    "representative_definition": "提供了 venue 的工作（候选，是否为代表作需人工确认）"
+  }
+}

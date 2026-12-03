@@ -1,0 +1,30 @@
+{
+  "case_id": "example-method-001",
+  "task": "由给定事实卡、步骤、数据集、对照实验与限制生成方法与实验章节草稿",
+  "facts": [
+    {"name": "learning_rate", "value": "0.001", "scope": "训练配置", "source": "config.yaml:12"},
+    {"name": "epochs", "value": "100", "scope": "训练配置", "source": "config.yaml:13"},
+    {"name": "batch_size", "value": "64", "scope": "训练配置", "source": "config.yaml:14"},
+    {"name": "seed", "value": "42", "scope": "训练配置", "source": "config.yaml:15"},
+    {"name": "eval_batch_size", "value": "128", "scope": "评测设置", "source": "config.yaml:20"},
+    {"name": "max_nodes", "value": "1000000", "scope": "限制条件", "source": "limits.md:4"},
+    {"name": "commit", "value": "abc1234", "scope": "代码版本", "source": "env.txt:1"},
+    {"name": "python_version", "value": "3.10", "unit": "", "scope": "运行环境", "source": "env.txt:2"},
+    {"name": "pytorch_version", "value": "2.1.0", "scope": "运行环境", "source": "env.txt:3"},
+    {"name": "run_command", "value": "python train.py --config config.yaml", "scope": "运行命令", "source": "README.md:8"},
+    {"name": "dataset_download_url", "value": "https://example.org/data.zip", "scope": "数据获取", "source": "README.md:12"}
+  ],
+  "steps": [
+    {"order": 1, "input": "raw graph", "action": "normalise with learning_rate 0.001", "output": "normalised graph", "source": "method.tex:20"},
+    {"order": 2, "input": "normalised graph", "action": "train for 100 epochs", "output": "model checkpoint", "condition": "若验证集指标连续下降则提前停止", "source": "method.tex:24"}
+  ],
+  "datasets": [
+    {"name": "ExampleGraph", "version": "1.2", "size": "60000", "split": "54000/6000", "seed": "42", "source": "dataset.yaml:3"}
+  ],
+  "baselines": [
+    {"name": "GCN", "version": "1.0", "budget": "10 GPU-hours", "source": "baseline.yaml:4"}
+  ],
+  "limits": [
+    {"scenario": "当输入图规模超过 1000000 节点时显存不足导致训练中断", "source": "limits.md:5"}
+  ]
+}

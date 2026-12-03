@@ -1,0 +1,44 @@
+{
+  "case_id": "example-polish-001",
+  "task": "对一段方法学结论做最小润色，保留数据、引用与结论强度",
+  "text": "This study show that the treetment significantly reduce error rates from 12.5 % to 8.0 % (Fig. 1), which is consistent with prior work [3]. However, it do not prove causality.",
+  "edits": [
+    {
+      "id": "e1",
+      "original": "This study show that",
+      "revised": "This study shows that",
+      "type": "grammar",
+      "reason": "主谓一致：主语 study 为单数，谓语动词改为 shows"
+    },
+    {
+      "id": "e2",
+      "original": "treetment",
+      "revised": "treatment",
+      "type": "wording",
+      "reason": "拼写错误更正，术语写法按 glossary 统一"
+    },
+    {
+      "id": "e3",
+      "original": "significantly reduce",
+      "revised": "significantly reduces",
+      "type": "grammar",
+      "reason": "主谓一致：主语 treatment 为单数，谓语改为 reduces；限定词 significantly 不变"
+    },
+    {
+      "id": "e4",
+      "original": "it do not prove",
+      "revised": "it does not prove",
+      "type": "grammar",
+      "reason": "主谓一致；否定词 not 与结论强度保持不变"
+    },
+    {
+      "id": "e5",
+      "original": "which is consistent with prior work [3]",
+      "revised": "consistent with prior work [3]",
+      "type": "clarity",
+      "reason": "删除冗余关系代词结构，引用编号 [3] 原样保留"
+    }
+  ],
+  "style": "journal",
+  "glossary": {"treetment": "treatment"}
+}

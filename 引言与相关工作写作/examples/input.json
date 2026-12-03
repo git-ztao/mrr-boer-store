@@ -1,0 +1,56 @@
+{
+  "case_id": "example-argument-001",
+  "task": "为给定的三篇文献卡片与两条贡献声明生成引言与相关工作论证骨架",
+  "topic": "异配图上的节点分类方法",
+  "works": [
+    {
+      "id": "W1",
+      "authors": "Example Author A, Example Author B",
+      "year": "2021",
+      "title": "Graph Neural Networks for Node Classification",
+      "venue": "Example Conference",
+      "problem": "节点分类的预测精度不足",
+      "method": "图神经网络与注意力机制",
+      "data": "Cora 公开数据集",
+      "evaluation": "准确率 0.81",
+      "limitation": "图神经网络在异配图上泛化能力下降",
+      "quote_locator": "ref.bib:12"
+    },
+    {
+      "id": "W2",
+      "authors": "Example Author C",
+      "year": "2023",
+      "title": "Two-Stage Contrastive Learning on Graphs",
+      "venue": "Example Journal",
+      "problem": "节点分类的预测精度不足",
+      "method": "两阶段流水线与对比学习",
+      "data": "Citeseer 公开数据集",
+      "evaluation": "准确率 0.83",
+      "limitation": "两阶段流水线在异配图上泛化能力下降",
+      "quote_locator": "ref.bib:18"
+    },
+    {
+      "id": "W3",
+      "authors": "Example Author D",
+      "year": "2024",
+      "title": "Reinforcement Learning for Recommendation",
+      "venue": "Example Workshop",
+      "problem": "推荐系统的鲁棒性估计问题",
+      "method": "强化学习端到端训练",
+      "data": "真实数据",
+      "evaluation": "离线评测",
+      "limitation": "强化学习在真实数据上样本效率不足",
+      "quote_locator": "ref.bib:21"
+    }
+  ],
+  "contributions": [
+    {
+      "text": "本文提出端到端图神经网络方法，针对异配图泛化能力下降问题在公开数据集上取得提升",
+      "evidence_locator": "sec.3:fig.2"
+    },
+    {
+      "text": "本文采用两阶段流水线与对比学习，针对真实数据样本效率不足给出方法",
+      "evidence_locator": "table.2:row.3"
+    }
+  ]
+}

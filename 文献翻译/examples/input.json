@@ -1,0 +1,35 @@
+{
+  "case_id": "example-t01-001",
+  "task": "把一段方法学摘要翻译为中文并保持术语一致",
+  "glossary": {
+    "deep learning": "深度学习",
+    "accuracy": "准确率"
+  },
+  "segments": [
+    {
+      "id": "s1",
+      "role": "title",
+      "source": "Deep Learning for Image Classification",
+      "translation": "用于图像分类的深度学习"
+    },
+    {
+      "id": "s2",
+      "role": "abstract",
+      "source": "We report 0.91 accuracy on Dataset-A [1].",
+      "translation": "我们在数据集 A 上报告 0.91 的准确率 [1]。"
+    },
+    {
+      "id": "s3",
+      "role": "body",
+      "source": "The model does not converge without normalization.",
+      "translation": "该模型在没有归一化的情况下不收敛。"
+    },
+    {
+      "id": "s4",
+      "role": "conclusion",
+      "source": "These results are significant only under condition C.",
+      "translation": "这些结果仅在条件 C 下显著。"
+    }
+  ],
+  "text": "Deep Learning for Image Classification. We report 0.91 accuracy on Dataset-A [1]. The model does not converge without normalization. These results are significant only under condition C."
+}

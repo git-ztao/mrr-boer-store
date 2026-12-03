@@ -1,0 +1,52 @@
+{
+  "version": "1.0",
+  "scope": "文献知识图谱的六类实体、五类关系、证据强度、查询模板与输入合法性规则。仅含确定性规则，不含任何赛题答案。",
+  "entity_types": [
+    {"id": "researcher", "label_zh": "研究者", "description": "论文中真实出现的人名或作者指代"},
+    {"id": "material", "label_zh": "材料", "description": "论文中真实出现的样品、试剂、数据集或模型实例"},
+    {"id": "method", "label_zh": "方法", "description": "论文中真实出现的算法、流程或实验方法"},
+    {"id": "task", "label_zh": "任务", "description": "论文中真实出现的问题设定或实验任务"},
+    {"id": "metric", "label_zh": "指标", "description": "论文中真实出现的评测指标或观测量"},
+    {"id": "conclusion", "label_zh": "结论", "description": "论文中真实出现的结论性陈述"}
+  ],
+  "relation_types": [
+    {"id": "uses", "label_zh": "使用", "allowed_directions": ["researcher->material", "researcher->method", "method->material", "method->task"], "min_evidence_strength": "direct", "note": "主体使用客体；共现不得当作使用"},
+    {"id": "produces", "label_zh": "产生", "allowed_directions": ["method->conclusion", "task->conclusion"], "min_evidence_strength": "direct", "note": "方法/任务导出结论，需原文明确表述"},
+    {"id": "measures", "label_zh": "测量", "allowed_directions": ["metric->task", "metric->material", "method->metric"], "min_evidence_strength": "direct", "note": "指标与对象之间的测量关系"},
+    {"id": "supports", "label_zh": "支持", "allowed_directions": ["conclusion->conclusion", "material->conclusion", "metric->conclusion"], "min_evidence_strength": "direct", "note": "证据支持结论；综述转述、推测不得作为直接支持"},
+    {"id": "co_occurs_with", "label_zh": "共现", "allowed_directions": ["any"], "min_evidence_strength": "weak", "non_evidential": true, "note": "仅共现，弱证据，不得升级为因果或支持关系"}
+  ],
+  "evidence_strength": {
+    "direct": "证据含直接引文且位置为组织方 JATS 段落 ID，kind=direct",
+    "indirect": "证据为综述转述、改写、推断或 kind 非 direct，需人工确认",
+    "weak": "共现型弱证据，non_evidential=true，不得作为直接证据",
+    "undecidable": "证据缺失、位置不合规或跨篇证据不足，无法确定"
+  },
+  "query_templates": [
+    {"id": "neighbors", "required_params": ["node"], "description": "给定实体，返回 1 跳邻居与边"},
+    {"id": "path", "required_params": ["from", "to"], "description": "两实体间最短路径（无向遍历，逐边保留原文方向）"},
+    {"id": "support_chain", "required_params": ["node"], "description": "沿 supports 边回溯结论的证据链"},
+    {"id": "cross_paper_compare", "required_params": ["surface"], "description": "跨篇同名术语对比，列出不可判定项"},
+    {"id": "subgraph_by_type", "required_params": ["type"], "description": "按实体类型返回子图"}
+  ],
+  "normalization": {
+    "surface": "去首尾空白、合并连续空白、统一大小写、去尾部标点",
+    "alias": "仅在同篇内按 normalized surface 相等合并；显式 alias_of/abbreviation_of 优先",
+    "cross_paper": "禁止自动合并跨篇同名术语；相同通用方法/材料术语不代表相同物理样品、模型实例、数据集或实验条件"
+  },
+  "validation": {
+    "min_papers": 2,
+    "require_distinct_source_hash": true,
+    "require_distinct_doi": true,
+    "require_license": true,
+    "redistributable_licenses": ["CC0", "CC-BY", "CC BY", "CC-BY-SA", "CC BY-SA", "MIT", "Apache-2.0", "public domain"],
+    "root_metadata_owner": "primary",
+    "jats_locator_pattern": "^(jats:)?(p|para|sec|tbl|fig)[\\w\\-]*\\d+",
+    "page_locator_pattern": "(?i)(page|pages|p\\.?|pdf|页)\\s*#?\\s*\\d+|第\\s*\\d+\\s*页",
+    "formula_markers": ["^", "_", "<sub>", "<sup>", "sqrt(", "\\frac", "×10", "e-"],
+    "required_manifest_fields": ["doi", "authors", "source_hash", "license"],
+    "expected_files": ["corpus-manifest.json", "material.json", "primary-material.json", "secondary-material.json", "secondary-publisher.xml"],
+    "min_queries": 3,
+    "excluded_data_keys": ["image_pixels", "supplementary", "raw_data", "clinical_data", "lab_data"]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "version": "1.0",
+  "heading_patterns": ["decimal", "chinese", "named", "upper"],
+  "two_column_heuristic": {
+    "need_blocks": 6,
+    "full_width_threshold": 0.8,
+    "mid_tolerance": 0.08,
+    "band_order": "full-width first, then left column, then right column"
+  },
+  "header_footer": {"cross_page_frequency": 0.6, "max_chars": 90, "digit_normalised": true},
+  "table_detection": {"min_pipe_count": 2, "multi_space_split": 2},
+  "formula_hint": ["=", "\\sum", "\\int", "greek_letters", "sub_superscript"],
+  "scope": "structural elements only; no scientific interpretation"
+}

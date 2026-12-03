@@ -1,0 +1,84 @@
+{
+  "fields": {
+    "case_id": {
+      "type": "string",
+      "required": true,
+      "description": "原样保留的输入用例标识"
+    },
+    "status": {
+      "type": "string",
+      "required": true,
+      "description": "success / partial / blocked，宁可降级不得高报"
+    },
+    "pages": {
+      "type": "integer",
+      "required": true,
+      "description": "解析页数"
+    },
+    "blocks": {
+      "type": "array",
+      "required": true,
+      "description": "按阅读顺序排列的块，每块含 block_id/page/order/type/text/quote/bbox/text_sha256"
+    },
+    "headings": {
+      "type": "array",
+      "required": true,
+      "description": "章节层级条目，含 level/text/锚点"
+    },
+    "tables": {
+      "type": "array",
+      "required": true,
+      "description": "表格结构：cells/row_count/col_count/markdown/锚点"
+    },
+    "formula_candidates": {
+      "type": "array",
+      "required": true,
+      "description": "公式候选与编号，按结构元素记录不解释含义"
+    },
+    "body_text": {
+      "type": "string",
+      "required": true,
+      "description": "去页眉页脚后按阅读顺序拼接的正文"
+    },
+    "verification": {
+      "type": "object",
+      "required": true,
+      "description": "覆盖率、锚点完整性、表格网格完整性等机器可判定指标"
+    },
+    "sources": {
+      "type": "array",
+      "required": true,
+      "description": "输入文件、source ID、段落 ID 与位置"
+    },
+    "uncertainty": {
+      "type": "array",
+      "required": true,
+      "description": "读不出、版式异常或需人工确认的项"
+    },
+    "changes": {
+      "type": "array",
+      "required": true,
+      "description": "变更记录别名，与 change_records 同步"
+    },
+    "change_records": {
+      "type": "array",
+      "required": true,
+      "description": "每步动作、工具与真实结果"
+    },
+    "artifacts": {
+      "type": "array",
+      "required": true,
+      "description": "实际写入 /app/output 的相对路径"
+    },
+    "validation": {
+      "type": "object",
+      "required": true,
+      "description": "本地检查结论，不是官方分数"
+    },
+    "items": {
+      "type": "array",
+      "required": true,
+      "description": "带证据的条目：claim/source_id/paragraph_id/location/quote/status"
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "version": "1.0",
+  "scope": "organise given notes only; no summarisation, no fabrication, no semantic verification",
+  "paper_card_fields": [
+    {"key": "research_question", "label": "研究问题", "kinds": ["research_question", "question", "objective", "aim", "problem"]},
+    {"key": "data", "label": "数据", "kinds": ["data", "dataset", "corpus", "sample", "material", "measurement"]},
+    {"key": "method_conditions", "label": "方法条件", "kinds": ["method", "condition", "assumption", "setting", "precondition", "premise", "protocol", "parameter"]},
+    {"key": "main_findings", "label": "主要发现", "kinds": ["finding", "result", "conclusion", "contribution", "effect"]},
+    {"key": "limitations", "label": "局限", "kinds": ["limitation", "caveat", "future_work", "constraint", "boundary"]}
+  ],
+  "knowledge_point_kinds": {
+    "concept": ["concept", "definition", "term", "notion"],
+    "variable": ["variable", "measure", "metric", "indicator"],
+    "method": ["method", "algorithm", "model", "procedure", "technique"],
+    "conclusion": ["conclusion", "finding", "result", "claim"]
+  },
+  "anchor_patterns": [
+    "^(?:p|page)[:\\-]?\\d+(?:[-\\u2013]\\d+)?$",
+    "^(?:sec|section)[:\\-][\\w.\\-]+(?:#\\d+)?$",
+    "^(?:Table|Fig(?:ure)?|图|表)\\s*\\d+[a-zA-Z]?(?:\\([\\w.\\-]+\\))?$",
+    "^§?\\s*[\\w.\\-]+(?:#\\d+)?$"
+  ],
+  "alias_quoted_regex": "\"([^\"]{1,60})\"|“([^”]{1,60})”|《([^》]{1,60})》|`([^`]{1,60})`",
+  "alias_abbrev_regex": "\\b[A-Z]{2,10}\\b"
+}

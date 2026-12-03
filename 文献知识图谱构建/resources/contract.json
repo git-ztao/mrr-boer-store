@@ -1,0 +1,74 @@
+{
+  "fields": {
+    "case_id": {
+      "type": "string",
+      "required": true,
+      "description": "原样保留的输入用例标识"
+    },
+    "status": {
+      "type": "string",
+      "required": true,
+      "description": "success / partial / blocked，宁可降级不得高报"
+    },
+    "nodes": {
+      "type": "array",
+      "required": true,
+      "description": "实体节点：canonical_id/aliases/merge_evidence/locator/quote"
+    },
+    "edges": {
+      "type": "array",
+      "required": true,
+      "description": "关系边：type/direction/condition/evidence/locator 及证据强度"
+    },
+    "alignments": {
+      "type": "array",
+      "required": true,
+      "description": "别名合并与同名冲突处置记录"
+    },
+    "query_results": {
+      "type": "array",
+      "required": true,
+      "description": "每条查询的结果子图、支撑证据与 undecidable 项"
+    },
+    "export": {
+      "type": "object",
+      "required": true,
+      "description": "可机读 JSON 图谱文件结构与元数据"
+    },
+    "sources": {
+      "type": "array",
+      "required": true,
+      "description": "两篇论文的 DOI/来源哈希/许可证清单"
+    },
+    "uncertainty": {
+      "type": "array",
+      "required": true,
+      "description": "无法判定、跨篇冲突或需人工确认的项"
+    },
+    "changes": {
+      "type": "array",
+      "required": true,
+      "description": "处理步骤与脚本记录"
+    },
+    "change_records": {
+      "type": "array",
+      "required": true,
+      "description": "每步动作、工具与真实结果；由 case_io.py 与 changes 自动同步"
+    },
+    "artifacts": {
+      "type": "array",
+      "required": true,
+      "description": "实际写入 /app/output 的相对路径"
+    },
+    "validation": {
+      "type": "object",
+      "required": true,
+      "description": "本地检查结论，不是官方分数"
+    },
+    "items": {
+      "type": "array",
+      "required": true,
+      "description": "带证据条目，每项含 claim/source_id/paragraph_id/location/quote/status"
+    }
+  }
+}

@@ -1,0 +1,84 @@
+{
+  "fields": {
+    "case_id": {
+      "type": "string",
+      "required": true,
+      "description": "原样保留的输入用例标识"
+    },
+    "status": {
+      "type": "string",
+      "required": true,
+      "description": "success / partial / blocked，宁可降级不得高报"
+    },
+    "topic": {
+      "type": "string",
+      "required": true,
+      "description": "输入主题原样记录，不扩展为叙事"
+    },
+    "background": {
+      "type": "array",
+      "required": true,
+      "description": "结构化背景要点，每点含 sources[{work_id,year,field,locator,quote}] 与 lineage_by_year"
+    },
+    "related_work": {
+      "type": "object",
+      "required": true,
+      "description": "by_problem/by_method/by_technical_route 三视图分组与同维度逐字对照"
+    },
+    "gaps": {
+      "type": "array",
+      "required": true,
+      "description": "研究空白：statement 逐字来自 limitation，含 derived_from 与 filled_by_candidates"
+    },
+    "contributions": {
+      "type": "array",
+      "required": true,
+      "description": "贡献表述，每条含 evidence_locator、assertion_markers、verifiability"
+    },
+    "citation_coverage": {
+      "type": "object",
+      "required": true,
+      "description": "关键/代表性候选/近期/未引用工作覆盖检查与判定口径"
+    },
+    "verification": {
+      "type": "object",
+      "required": true,
+      "description": "机器可判定项与人工核对提示，含禁用空转短语命中"
+    },
+    "sources": {
+      "type": "array",
+      "required": true,
+      "description": "输入材料与文献定位信息清单"
+    },
+    "uncertainty": {
+      "type": "array",
+      "required": true,
+      "description": "缺字段、未映射空白、需人工确认的项"
+    },
+    "changes": {
+      "type": "array",
+      "required": true,
+      "description": "变更记录别名，与 change_records 同步"
+    },
+    "change_records": {
+      "type": "array",
+      "required": true,
+      "description": "每步动作、工具与真实结果"
+    },
+    "artifacts": {
+      "type": "array",
+      "required": true,
+      "description": "实际写入的相对路径"
+    },
+    "validation": {
+      "type": "object",
+      "required": true,
+      "description": "本地检查结论，不是官方分数"
+    },
+    "items": {
+      "type": "array",
+      "required": true,
+      "description": "带证据条目：claim/source_id/paragraph_id/location/quote/status"
+    }
+  }
+}

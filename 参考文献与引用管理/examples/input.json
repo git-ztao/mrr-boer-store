@@ -1,0 +1,59 @@
+{
+  "case_id": "example-citation-001",
+  "task": "合并 DOI 重复条目与预印本/正式版，按首次引用顺序重新编号并渲染 GB/T 7714 文末列表",
+  "style": "gbt7714-2015",
+  "references": [
+    {
+      "id": "r1",
+      "authors": ["Smith J", "Doe A"],
+      "title": "Neural Retrieval for Dense Text",
+      "year": 2020,
+      "venue": "JMLR",
+      "doi": "10.1000/abc",
+      "type": "journal"
+    },
+    {
+      "id": "r2",
+      "authors": ["Smith J", "Doe A"],
+      "title": "neural retrieval for dense text.",
+      "year": 2020,
+      "venue": "JMLR",
+      "doi": "https://doi.org/10.1000/abc",
+      "type": "journal"
+    },
+    {
+      "id": "r3",
+      "authors": ["Lee K"],
+      "title": "A Study of Citation Graphs",
+      "year": 2019,
+      "venue": "Scientometrics",
+      "doi": "10.1000/xyz",
+      "type": "journal"
+    },
+    {
+      "id": "r4",
+      "authors": ["Lee K"],
+      "title": "引文图谱研究",
+      "year": 2019,
+      "venue": "arXiv",
+      "doi": "10.1000/preprint-xyz",
+      "type": "preprint",
+      "preprint_of": "r3"
+    },
+    {
+      "id": "r5",
+      "authors": ["Wang Y"],
+      "title": "Unrelated Work on Topic Models",
+      "year": 2021,
+      "venue": "ACL",
+      "doi": "10.1000/uvw",
+      "type": "conference"
+    }
+  ],
+  "citations": [
+    {"mark": "[2]", "context": "Earlier work established dense retrieval [2]."},
+    {"mark": "[1]", "context": "We follow this line [1]."},
+    {"mark": "[3]", "context": "Citation graph analysis is surveyed in [3]."},
+    {"mark": "[5]", "context": "Topic models are discussed in [5]."}
+  ]
+}

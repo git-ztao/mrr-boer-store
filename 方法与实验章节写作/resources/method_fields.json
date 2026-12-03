@@ -1,0 +1,31 @@
+{
+  "version": "1.0",
+  "scope": "draft only from supplied facts; no invented values, no inferred experimental settings",
+  "section_titles": {
+    "method_steps": "方法步骤",
+    "experiment_setup": "实验设置",
+    "parameters": "参数与来源",
+    "datasets": "数据集与划分",
+    "baselines": "对照实验",
+    "reproducibility": "可复现性与限制"
+  },
+  "required_fact_fields": ["name", "value", "scope", "source"],
+  "required_step_fields": ["order", "input", "action", "output"],
+  "required_dataset_fields": ["name", "version", "size", "split", "seed"],
+  "required_baseline_fields": ["name", "version", "budget"],
+  "source_locator_pattern": "^[^:\\s]+:[0-9]+$",
+  "number_pattern": "(?<![A-Za-z0-9])[-+]?\\d+(?:\\.\\d+)?(?:%|(?:e|E)[-+]?\\d+)?",
+  "scan_roots": ["facts", "steps", "datasets", "baselines", "limits"],
+  "free_text_fields": ["input", "action", "output", "condition", "scenario", "description", "text", "failure_scenario", "note", "excerpt"],
+  "exclude_keys": ["case_id", "task", "topic", "source", "locator", "quote_locator", "evidence_locator", "checksum", "sha256", "order"],
+  "experiment_scope_keywords": ["实验", "设置", "训练", "评测", "评估", "setup", "experiment", "train", "eval", "test"],
+  "limit_scenario_fields": ["scenario", "condition", "failure", "failure_scenario", "description", "text"],
+  "limit_concrete_markers": ["当", "若", "在", "超过", "低于", "不满足", "缺失", "时", "when", "if", "exceed", "under", "without"],
+  "reproducibility_items": [
+    {"key": "code_version", "label": "代码版本", "match_keywords": ["commit", "git", "revision", "版本", "version", "代码", "hash"]},
+    {"key": "environment", "label": "运行环境", "match_keywords": ["python", "pytorch", "tensorflow", "cuda", "环境", "environment", "依赖", "dependency", "os"]},
+    {"key": "commands", "label": "运行命令", "match_keywords": ["command", "命令", "run", "脚本", "script", "argv", "入口"]},
+    {"key": "data_acquisition", "label": "数据获取", "match_keywords": ["下载", "获取", "download", "url", "路径", "path", "dataset_dir", "数据地址", "mirror"]},
+    {"key": "seed", "label": "随机种子", "match_keywords": ["seed", "种子", "random_state"]}
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "case_id": "example-r01-001",
+  "task": "把给定双栏论文页解析为结构化块，保留阅读顺序与公式编号",
+  "pages": [
+    {
+      "page": 1,
+      "width": 600,
+      "height": 800,
+      "blocks": [
+        {"text": "Two-Column Paper Title", "bbox": [120, 40, 480, 60]},
+        {"text": "Abstract. This is a short abstract of the example paper.", "bbox": [60, 90, 540, 120]},
+        {"text": "1 Introduction", "bbox": [60, 150, 280, 165]},
+        {"text": "Left column first paragraph with a formula E = mc^2 (1).", "bbox": [60, 180, 280, 240]},
+        {"text": "2 Methods", "bbox": [320, 150, 540, 165]},
+        {"text": "Right column paragraph with Table 1 showing results.", "bbox": [320, 180, 540, 240]},
+        {"text": "Table 1 | Metric | Value |", "bbox": [320, 250, 540, 265]},
+        {"text": "Accuracy | 0.91 |", "bbox": [320, 270, 540, 285]},
+        {"text": "© 2026 Example Publisher", "bbox": [60, 770, 300, 785]}
+      ]
+    }
+  ]
+}

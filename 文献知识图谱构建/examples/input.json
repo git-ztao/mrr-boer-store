@@ -1,0 +1,53 @@
+{
+  "case_id": "example-kg-001",
+  "doi": "10.0000/kg.primary.001",
+  "title": "Synthetic Study A on Catalyst X",
+  "authors": ["Example Author A"],
+  "formula_linearized": true,
+  "papers": [
+    {
+      "paper_id": "primary",
+      "doi": "10.0000/kg.primary.001",
+      "title": "Synthetic Study A on Catalyst X",
+      "authors": ["Example Author A"],
+      "source_hash": "1111111111111111111111111111111111111111111111111111111111111111",
+      "license": "CC-BY"
+    },
+    {
+      "paper_id": "secondary",
+      "doi": "10.0000/kg.secondary.002",
+      "title": "Synthetic Study B on Protocol Y",
+      "authors": ["Example Author B"],
+      "source_hash": "2222222222222222222222222222222222222222222222222222222222222222",
+      "license": "CC BY"
+    }
+  ],
+  "manifest": {
+    "papers": [
+      {"doi": "10.0000/kg.primary.001", "authors": ["Example Author A"], "source_hash": "1111111111111111111111111111111111111111111111111111111111111111", "license": "CC-BY"},
+      {"doi": "10.0000/kg.secondary.002", "authors": ["Example Author B"], "source_hash": "2222222222222222222222222222222222222222222222222222222222222222", "license": "CC BY"}
+    ]
+  },
+  "files": ["corpus-manifest.json", "material.json", "primary-material.json", "secondary-material.json", "secondary-publisher.xml"],
+  "entities": [
+    {"id": "e1", "surface": "Catalyst X", "type": "material", "paper_id": "primary", "jats_id": "p2", "locator": "p2", "quote": "We synthesized Catalyst X."},
+    {"id": "e2", "surface": "Method M", "type": "method", "paper_id": "primary", "jats_id": "p3", "locator": "p3", "quote": "Method M was applied."},
+    {"id": "e3", "surface": "M", "type": "method", "paper_id": "primary", "jats_id": "p3", "locator": "p3", "quote": "M was applied in the same step.", "attribution": {"alias_of": "Method M"}, "merge_evidence": ["p3: Method M (M)"]},
+    {"id": "e4", "surface": "Yield Y", "type": "metric", "paper_id": "primary", "jats_id": "p4", "locator": "p4", "quote": "Yield Y increased."},
+    {"id": "e5", "surface": "Catalyst X", "type": "material", "paper_id": "secondary", "jats_id": "p5", "locator": "p5", "quote": "Catalyst X was used as a reference."},
+    {"id": "e6", "surface": "Protocol Y", "type": "method", "paper_id": "secondary", "jats_id": "p6", "locator": "p6", "quote": "Protocol Y was evaluated."},
+    {"id": "e7", "surface": "Researcher R", "type": "researcher", "paper_id": "secondary", "locator": "page 1", "quote": "Researcher R designed the study."}
+  ],
+  "relations": [
+    {"source": "e2", "target": "e1", "type": "uses", "direction": "method->material", "condition": [], "evidence": [{"text": "Method M was applied to Catalyst X.", "jats_id": "p3", "kind": "direct"}], "paper_id": "primary"},
+    {"source": "e4", "target": "e1", "type": "measures", "direction": "metric->material", "condition": ["under condition A"], "evidence": [{"text": "Yield Y was measured for Catalyst X.", "jats_id": "p4", "kind": "direct"}], "paper_id": "primary"},
+    {"source": "e1", "target": "e4", "type": "co_occurs_with", "direction": "any", "condition": [], "evidence": [{"text": "Catalyst X and Yield Y appear together.", "jats_id": "p4"}], "paper_id": "primary"},
+    {"source": "e6", "target": "e1", "type": "uses", "direction": "method->material", "condition": [], "evidence": [{"text": "Protocol Y used a material.", "jats_id": "p6", "kind": "direct"}], "paper_id": "secondary"}
+  ],
+  "queries": [
+    {"id": "Q1", "template": "neighbors", "params": {"node": "Method M", "paper_id": "primary"}},
+    {"id": "Q2", "template": "path", "params": {"from": "Yield Y", "to": "Catalyst X", "paper_id": "primary"}},
+    {"id": "Q3", "template": "cross_paper_compare", "params": {"surface": "Catalyst X"}},
+    {"id": "Q4", "template": "support_chain", "params": {"node": "Catalyst X", "paper_id": "primary"}}
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "version": "1.0",
+  "priority": [
+    {"level": 1, "rule": "doi_exact", "description": "DOI 去除前缀与大小写空白差异后完全相同，直接合并；题名/年份冲突记入 conflicts", "action": "merge"},
+    {"level": 2, "rule": "title_year_first_author", "description": "标题归一化（小写、去标点空白）+ 年份相同 + 首作者姓氏相同，合并", "action": "merge"},
+    {"level": 3, "rule": "translation_and_preprint", "description": "题名互译（显式 translation_map 或中英题名成对）且 preprint_of 指向对方，合并", "action": "merge"}
+  ],
+  "forbid": ["same_author_name_only", "fuzzy_title_only", "same_venue_only"],
+  "normalisation": {
+    "doi": ["lowercase", "strip_https_doi_org_prefix", "strip_whitespace"],
+    "title": ["lowercase", "remove_punctuation", "collapse_whitespace"],
+    "first_author": ["take_first_author", "surname_only", "lowercase", "strip_diacritics"]
+  },
+  "canonical_selection": ["prefer_non_preprint", "prefer_nonempty_doi", "prefer_more_complete_fields", "prefer_earlier_input_order"],
+  "styles": {
+    "gbt7714-2015": {"numbering": "sequential_by_first_citation", "mark": "[n]", "note": "顺序编码制，未引用条目追加末尾以保持编号连续"},
+    "apa7": {"numbering": "author_date", "mark": "(Author, Year)", "note": "文末按首作者姓氏字母序排列"}
+  },
+  "required_fields": ["authors", "title", "year", "venue", "doi", "type"],
+  "scope": "internal consistency only; no live DOI or topic verification"
+}

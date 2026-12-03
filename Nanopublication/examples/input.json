@@ -1,0 +1,15 @@
+{
+  "case_id": "example-np-001",
+  "paper": {
+    "title": "Synthetic Example: Method M and Metric I",
+    "authors": ["Example Author A", "Example Author B"],
+    "year": 2024,
+    "version": "v1",
+    "doi": "10.0000/example.np.001"
+  },
+  "conclusion": "在条件 A 下，方法 M 使指标 I 提高 12%。此外，方法 M 与指标 J 相关。",
+  "evidence": [
+    {"text": "在条件 A 下，方法 M 使指标 I 提高 12%", "locator": "conclusion-para1"},
+    {"text": "指标 J 的数值与方法 M 的使用同时上升", "locator": "results-table1"}
+  ]
+}

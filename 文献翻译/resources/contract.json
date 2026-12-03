@@ -1,0 +1,74 @@
+{
+  "fields": {
+    "case_id": {
+      "type": "string",
+      "required": true,
+      "description": "原样保留的输入用例标识"
+    },
+    "status": {
+      "type": "string",
+      "required": true,
+      "description": "success / partial / blocked，宁可降级不得高报"
+    },
+    "bilingual": {
+      "type": "array",
+      "required": true,
+      "description": "段落级双语对照：id/role/page/source/translation/source_quote/source_sha256/translation_sha256/checks"
+    },
+    "glossary_execution": {
+      "type": "object",
+      "required": true,
+      "description": "术语表执行结果与候选骨架，含 terms/skipped_terms/candidate_skeleton"
+    },
+    "verification": {
+      "type": "object",
+      "required": true,
+      "description": "机器可判定项与需人工确认项分类及汇总"
+    },
+    "segments_checked": {
+      "type": "integer",
+      "required": true,
+      "description": "已核对段落数"
+    },
+    "terms_checked": {
+      "type": "integer",
+      "required": true,
+      "description": "已执行或抽取的术语数"
+    },
+    "change_records": {
+      "type": "array",
+      "required": true,
+      "description": "每步动作、工具与真实结果，与 changes 保持同步"
+    },
+    "artifacts": {
+      "type": "array",
+      "required": true,
+      "description": "实际写入 /app/output 的相对路径"
+    },
+    "validation": {
+      "type": "object",
+      "required": true,
+      "description": "本地检查结论，不是官方分数"
+    },
+    "items": {
+      "type": "array",
+      "required": true,
+      "description": "带证据条目，每项含 claim/source_id/paragraph_id/location/quote/status"
+    },
+    "sources": {
+      "type": "array",
+      "required": true,
+      "description": "输入材料清单与 sha256"
+    },
+    "uncertainty": {
+      "type": "array",
+      "required": true,
+      "description": "译不准、无法核验或需人工确认的项"
+    },
+    "changes": {
+      "type": "array",
+      "required": true,
+      "description": "处理步骤记录，与 change_records 同步"
+    }
+  }
+}

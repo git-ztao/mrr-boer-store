@@ -1,0 +1,79 @@
+{
+  "fields": {
+    "case_id": {
+      "type": "string",
+      "required": true,
+      "description": "原样保留的输入用例标识"
+    },
+    "status": {
+      "type": "string",
+      "required": true,
+      "description": "success / partial / blocked，宁可降级不得高报"
+    },
+    "paper_card": {
+      "type": "object",
+      "required": true,
+      "description": "研究问题/数据/方法条件/主要发现/局限五字段，每项含 label/items/anchors/complete"
+    },
+    "knowledge_points": {
+      "type": "array",
+      "required": true,
+      "description": "知识点：id/type/text/kind/anchor/section_id/source_note_id/card_field/aliases"
+    },
+    "notes": {
+      "type": "array",
+      "required": true,
+      "description": "原始笔记清单，每条带 id/section_id/text/anchor/kind/text_sha256 与锚点判定"
+    },
+    "verification": {
+      "type": "object",
+      "required": true,
+      "description": "字段完整性、锚点可解析性、机器可判定与需人工确认分类"
+    },
+    "sections_checked": {
+      "type": "integer",
+      "required": true,
+      "description": "已处理章节数"
+    },
+    "notes_checked": {
+      "type": "integer",
+      "required": true,
+      "description": "已处理笔记数"
+    },
+    "change_records": {
+      "type": "array",
+      "required": true,
+      "description": "每步动作、工具与真实结果，与 changes 保持同步"
+    },
+    "artifacts": {
+      "type": "array",
+      "required": true,
+      "description": "实际写入 /app/output 的相对路径"
+    },
+    "validation": {
+      "type": "object",
+      "required": true,
+      "description": "本地检查结论，不是官方分数"
+    },
+    "items": {
+      "type": "array",
+      "required": true,
+      "description": "带证据条目，每项含 claim/source_id/paragraph_id/location/quote/status"
+    },
+    "sources": {
+      "type": "array",
+      "required": true,
+      "description": "输入材料清单与 sha256"
+    },
+    "uncertainty": {
+      "type": "array",
+      "required": true,
+      "description": "缺字段、锚点异常或需人工确认的项"
+    },
+    "changes": {
+      "type": "array",
+      "required": true,
+      "description": "处理步骤记录，与 change_records 同步"
+    }
+  }
+}

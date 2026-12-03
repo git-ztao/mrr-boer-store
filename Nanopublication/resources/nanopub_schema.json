@@ -1,0 +1,41 @@
+{
+  "version": "1.0",
+  "scope": "Nanopublication 字段定义、关系类型白名单、标识符规范与可复现的质量判据。仅含确定性规则，不含任何赛题答案或具体科学结论。",
+  "field_definitions": {
+    "assertions": "原子断言数组；每条含 assertion_id/subject/predicate/object/conditions/source_clause/trigger/scope。subject/predicate/object 必须来自输入文本字面片段，不得凭常识补造。",
+    "evidence_bindings": "每条断言到最小证据片段的绑定；含 evidence_id/snippet/locator/kind(direct|indirect|none)/directness/match_score。kind=none 表示未找到支撑片段。",
+    "nanopubs": "可机读五元组结构：assertion/evidence/provenance/identifiers/confidence_basis。",
+    "quality_check": "五类可复现判据的检查结果，每条含 criterion/reproducible_rule/affected/count/status。",
+    "uncertainty": "无法判定或需人工确认的项，禁止写成确定结论。",
+    "changes": "本次处理的可核验步骤记录。"
+  },
+  "relation_types": [
+    {"id": "causes", "label_zh": "导致", "direction": "subject -> object", "triggers": ["导致", "引起", "造成", "使得", "causes", "leads to", "results in", "induces"], "note": "因果方向以原文表述为准，不根据常识反转。"},
+    {"id": "increases", "label_zh": "提升", "direction": "subject -> object", "triggers": ["提高", "增加", "提升", "改善", "增强", "increases", "improves", "enhances", "raises"], "note": "含正向变化含义；与 causes 同时命中时记为歧义。"},
+    {"id": "decreases", "label_zh": "降低", "direction": "subject -> object", "triggers": ["降低", "减少", "下降", "decreases", "reduces", "lowers", "diminishes"], "note": "含负向变化含义。"},
+    {"id": "inhibits", "label_zh": "抑制", "direction": "subject -> object", "triggers": ["抑制", "阻断", "inhibits", "blocks", "suppresses"], "note": "与 decreases 触发词可能重叠，重叠时记为歧义由人工确认。"},
+    {"id": "associates_with", "label_zh": "相关", "direction": "subject <-> object", "triggers": ["相关", "关联", "相关性", "associated with", "correlated with", "correlates with"], "note": "相关不等于因果，禁止升级为 causes。"},
+    {"id": "is_a", "label_zh": "属于", "direction": "subject -> object", "triggers": ["是一种", "属于", "即", "is a", "is an", "are a"], "note": "类型/归属关系。"},
+    {"id": "measured_by", "label_zh": "测量", "direction": "object measured by subject", "triggers": ["通过", "采用", "使用", "measured by", "assessed by", "evaluated using", "using"], "note": "方法/指标关系；direction 需按原文主被动人工复核。"},
+    {"id": "applies_to", "label_zh": "适用于", "direction": "subject -> object", "triggers": ["适用于", "应用于", "用于", "applies to", "used for", "applied to"], "note": "适用范围。"},
+    {"id": "equivalent_to", "label_zh": "等同于", "direction": "subject <-> object", "triggers": ["等同于", "等于", "等价于", "equivalent to", "equal to"], "note": "等价关系，不表示因果。"},
+    {"id": "predicts", "label_zh": "预测", "direction": "subject -> object", "triggers": ["预测", "预估", "预示", "predicts", "forecasts", "indicates"], "note": "预测/指示关系，不等同于已证实因果。"}
+  ],
+  "identifier_spec": {
+    "assertion_id_pattern": "ANP-<8位小写十六进制>，由 paper.doi + 断言原文 + 序号的 sha256 前 8 位派生",
+    "evidence_id_pattern": "EV-<3位序号>，按 evidence 数组顺序",
+    "local_nanopub_id_pattern": "local:nanopub/<doi 或 no-doi>/<assertion_id>",
+    "note": "以上均为本地派生标识符，不冒充外部注册的 DOI/URI。"
+  },
+  "conditions_markers": ["如果", "若", "当", "在...条件下", "在...下", "前提是", "仅当", "前提是", "under", "when", "if", "provided that", "in the presence of", "among"],
+  "vague_terms": ["显著", "明显", "极大地", "非常大", "所有", "总是", "一定", "significantly", "dramatically", "substantially", "always", "all patients", "all samples"],
+  "subject_confusion_markers": ["和", "与", "及", "以及", "并", "或", "and", "or", "/"],
+  "clause_connectors": ["并且", "而且", "同时", "然而", "但是", "此外", "其中", "and", "while", "whereas", "however", "moreover", "furthermore"],
+  "quality_rules": {
+    "assertion_too_broad": {"max_object_chars": 60, "flag_vague_terms": true},
+    "insufficient_evidence": {"min_match_score": 1, "require_locator": true},
+    "relation_type_error": {"require_whitelist": true, "flag_ambiguous_trigger": true},
+    "subject_confusion": {"markers": true},
+    "source_missing": {"required_fields": ["title", "authors", "year", "doi"], "recommended_fields": ["version"]}
+  }
+}

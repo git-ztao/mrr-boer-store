@@ -1,0 +1,50 @@
+{
+  "version": "1.0",
+  "scope": "静态源码检查 + 编译日志解析；不实际调用 TeX 引擎，不生成 PDF/PNG，不虚构版本号。",
+  "common_errors": [
+    {"code": "REF_UNDEFINED", "pattern": "\\\\ref/\\\\eqref 引用不存在的 label", "root_cause": "label 拼写错误、label 未定义或定义文件未提供", "fix": "核对 \\label 拼写与所在文件，必要时多轮编译"},
+    {"code": "CITE_UNDEFINED", "pattern": "\\\\cite 引用不存在的 bib 键", "root_cause": "bib 条目键名拼写错误或 refs.bib 未随输入提供", "fix": "补齐或更正 BibTeX 条目键，注意大小写"},
+    {"code": "TABLE_COLUMN_MISMATCH", "pattern": "数据行 & 分隔数与 tabular 列指定不一致", "root_cause": "漏写/多写单元格或 \\multicolumn 跨度错误", "fix": "逐行核对 & 数与列指定"},
+    {"code": "MATH_UNCLOSED", "pattern": "\\[ 没有配对的 \\]", "root_cause": "缺少闭合定界符或被误注释", "fix": "补上 \\]"},
+    {"code": "MATH_DOLLAR_UNPAIRED", "pattern": "$ 数量为奇数", "root_cause": "行内数学定界符缺失或字面 $ 未转义", "fix": "补上 $ 或写 \\$"},
+    {"code": "ENV_UNCLOSED", "pattern": "\\begin{env} 没有 \\end{env}", "root_cause": "环境未闭合", "fix": "补上对应 \\end"},
+    {"code": "PKG_MISSING", "pattern": "使用了需宏包的命令但未 \\usepackage", "root_cause": "导言区遗漏宏包", "fix": "加载对应宏包后重新编译"},
+    {"code": "TEMPLATE_REQUIRED_MISSING", "pattern": "模板必填字段未出现", "root_cause": "未按模板填写标题/作者/摘要等", "fix": "按模板要求补齐"},
+    {"code": "BIB_FIELD_MISSING", "pattern": "BibTeX 条目缺少必填字段", "root_cause": "条目字段不全", "fix": "按条目类型补齐 author/title/year 等"},
+    {"code": "COMPILE_ERROR", "pattern": "日志中以 ! 开头的行", "root_cause": "来自真实编译日志", "fix": "按 l.<行号> 定位源文件后修正"}
+  ],
+  "package_dependencies": {
+    "graphicx": {"triggers": ["\\includegraphics"], "note": "插入图片"},
+    "amsmath": {"triggers": ["\\begin{align}", "\\begin{align*}", "\\eqref", "\\begin{gathered}"], "note": "高级数学环境与 \\eqref"},
+    "amssymb": {"triggers": ["\\mathbb", "\\mathfrak", "\\varnothing"], "note": "数学字体与符号"},
+    "natbib": {"triggers": ["\\citep", "\\citet", "\\citeauthor", "\\citeyear"], "note": "作者-年份引用命令"},
+    "booktabs": {"triggers": ["\\toprule", "\\midrule", "\\bottomrule"], "note": "表格横线命令"},
+    "multirow": {"triggers": ["\\multirow"], "note": "跨行单元格"},
+    "tabularx": {"triggers": ["\\begin{tabularx}"], "note": "自动宽度表格"},
+    "longtable": {"triggers": ["\\begin{longtable}"], "note": "跨页长表"},
+    "hyperref": {"triggers": ["\\href"], "note": "超链接"},
+    "xeCJK/ctex": {"triggers_cjk": true, "engines": ["xelatex"], "note": "xelatex 下中文排版，字体版本需人工确认"}
+  },
+  "bib_required_fields": {
+    "article": ["author", "title", "journal", "year", "volume", "pages"],
+    "book": ["author", "title", "publisher", "year"],
+    "inproceedings": ["author", "title", "booktitle", "year", "pages"],
+    "conference": ["author", "title", "booktitle", "year", "pages"],
+    "phdthesis": ["author", "title", "school", "year"],
+    "mastersthesis": ["author", "title", "school", "year"],
+    "techreport": ["author", "title", "institution", "year"],
+    "misc": ["title", "year"]
+  },
+  "template_required_example": {
+    "name": "示例会议模板",
+    "required": ["\\documentclass", "\\begin{document}", "\\end{document}", "\\title", "\\author", "\\maketitle", "\\begin{abstract}"]
+  },
+  "math_environments": [
+    "equation", "equation*", "align", "align*", "alignat", "alignat*",
+    "gather", "gather*", "multline", "multline*", "eqnarray", "eqnarray*",
+    "displaymath", "math", "split", "aligned", "gathered", "cases",
+    "matrix", "pmatrix", "bmatrix", "vmatrix", "Vmatrix", "Bmatrix", "smallmatrix"
+  ],
+  "column_types": ["l", "c", "r", "p", "m", "b", "X", "S"],
+  "severity_codes": {"error": "明确破坏编译或引用完整性", "warning": "可能破坏编译或需人工确认", "info": "仅作记录"}
+}

@@ -1,0 +1,25 @@
+{
+  "version": "1.0",
+  "scope": "structural and form-level checks only; no translation generation, no semantic judgement",
+  "expected_roles": ["title", "abstract", "body", "caption", "conclusion"],
+  "number_regex": "(?<![\\w.])\\d+(?:[.,]\\d+)*",
+  "citation_regex": "\\[\\s*\\d+(?:\\s*[,\\-–;]\\s*\\d+)*\\s*\\]|\\((?:19|20)\\d{2}[a-z]?\\)",
+  "formula_regex": "(?:Eq\\.?|Equation|公式|式)\\s*\\(?\\s*(\\d{1,3})\\s*\\)?|\\(\\s*(\\d{1,3})\\s*\\)",
+  "unit_regex": "(\\d+(?:[.,]\\d+)*)\\s*([A-Za-zμ°℃²³/]+|[\\u4e00-\\u9fff]+)",
+  "unit_whitelist_en": ["kg", "g", "mg", "m", "cm", "mm", "km", "s", "ms", "min", "h", "n", "j", "w", "kw", "hz", "khz", "mhz", "ghz", "v", "a", "ma", "pa", "kpa", "mpa", "db", "nm", "um", "mol", "ml", "l", "kb", "mb", "gb", "tb", "k", "c", "f", "r", "ppm", "rpm", "dpi"],
+  "unit_whitelist_zh": ["千克", "克", "毫克", "米", "厘米", "毫米", "公里", "秒", "毫秒", "分钟", "小时", "牛", "焦耳", "瓦", "千瓦", "赫兹", "伏", "安", "开尔文", "摄氏度", "百分比", "倍", "次", "个", "条", "篇", "项", "年", "月", "日"],
+  "negation_zh": ["没有", "并非", "不能", "不会", "不可", "无需", "未", "无", "不"],
+  "negation_en": ["no", "not", "never", "without", "neither", "nor", "hardly", "cannot", "none", "fail", "fails", "failed"],
+  "qualifier_zh": ["仅", "只", "部分", "可能", "显著", "除非", "尽管", "虽然", "然而", "但是", "当", "若"],
+  "qualifier_en": ["only", "merely", "partially", "may", "might", "significantly", "unless", "although", "though", "however", "but", "whereas", "when", "if"],
+  "stopwords": ["the", "and", "for", "with", "that", "this", "from", "are", "was", "were", "of", "in", "on", "to", "a", "an"],
+  "term_extraction": {
+    "parenthetical_abbreviation": "\\b([A-Z][A-Za-z]*(?:\\s+[A-Z][A-Za-z]*){0,4})\\s*\\(([A-Z]{2,8})\\)",
+    "uppercase_abbreviation": "\\b[A-Z]{2,8}(?:-[A-Z]{2,8})*\\b",
+    "title_case_phrase": "\\b(?:[A-Z][a-z]+\\s+){1,3}[A-Z][a-z]+\\b",
+    "quoted_term": "[\"“]([^\"”]{2,40})[\"”]|《([^》]{2,40})》",
+    "repeated_ngram_range": [2, 4],
+    "repeated_min_count": 2,
+    "max_candidates": 40
+  }
+}

@@ -1,0 +1,79 @@
+{
+  "fields": {
+    "case_id": {
+      "type": "string",
+      "required": true,
+      "description": "原样保留的输入用例标识"
+    },
+    "status": {
+      "type": "string",
+      "required": true,
+      "description": "success / partial / blocked，宁可降级不得高报"
+    },
+    "references": {
+      "type": "array",
+      "required": true,
+      "description": "归一化条目，含 canonical_id / merge_basis / merged_ids / 原始字段"
+    },
+    "citation_map": {
+      "type": "object",
+      "required": true,
+      "description": "旧编号字符串到新编号字符串的映射"
+    },
+    "body_marks": {
+      "type": "array",
+      "required": true,
+      "description": "按首次出现顺序重排后的正文标记，含 mark/context/order/canonical_id"
+    },
+    "bibliography": {
+      "type": "string",
+      "required": true,
+      "description": "按目标 style 渲染的参考文献字符串"
+    },
+    "verification": {
+      "type": "object",
+      "required": true,
+      "description": "无孤儿引用、编号连续、DOI 唯一性、字段完整性等机器可判定指标"
+    },
+    "dedup_log": {
+      "type": "array",
+      "required": true,
+      "description": "每组归并的依据、入选理由与字段冲突"
+    },
+    "sources": {
+      "type": "array",
+      "required": true,
+      "description": "输入材料清单与 sha256"
+    },
+    "uncertainty": {
+      "type": "array",
+      "required": true,
+      "description": "互译、真实性、主题匹配、孤儿引用、字段缺失等需人工确认的项"
+    },
+    "changes": {
+      "type": "array",
+      "required": true,
+      "description": "处理步骤与脚本版本记录"
+    },
+    "change_records": {
+      "type": "array",
+      "required": true,
+      "description": "每步动作、工具与真实结果，与 changes 同步"
+    },
+    "artifacts": {
+      "type": "array",
+      "required": true,
+      "description": "实际写入 /app/output 的相对路径"
+    },
+    "validation": {
+      "type": "object",
+      "required": true,
+      "description": "本地检查结论，不是官方分数"
+    },
+    "items": {
+      "type": "array",
+      "required": true,
+      "description": "带证据的条目；本 Skill 无逐条证据输出时为空数组，不得伪造"
+    }
+  }
+}

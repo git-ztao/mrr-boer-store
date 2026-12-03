@@ -1,0 +1,45 @@
+{
+  "case_id": "example-n01-001",
+  "task": "把论文拆成可回查的结构化笔记与论文卡片",
+  "paper_meta": {
+    "title": "A Study of Neural Text Classification",
+    "authors": ["Example Author"],
+    "year": 2026,
+    "section_order": ["s1", "s2", "s3", "s4"]
+  },
+  "sections": [
+    {
+      "id": "s1",
+      "title": "1 Introduction",
+      "notes": [
+        {"id": "n1", "kind": "research_question", "anchor": "sec:s1", "text": "How does pretraining affect low-resource text classification?"},
+        {"id": "n2", "kind": "concept", "anchor": "sec:s1#1", "text": "“Low-resource” setting is defined as fewer than 100 labeled examples per class."}
+      ]
+    },
+    {
+      "id": "s2",
+      "title": "2 Methods",
+      "notes": [
+        {"id": "n3", "kind": "data", "anchor": "sec:s2", "text": "Experiments use AG News and a Chinese news corpus."},
+        {"id": "n4", "kind": "method", "anchor": "sec:s2#2", "text": "The model is a fine-tuned BERT encoder with a linear classifier."},
+        {"id": "n5", "kind": "condition", "anchor": "p:3", "text": "All results assume the same random seed and fixed learning rate."}
+      ]
+    },
+    {
+      "id": "s3",
+      "title": "3 Results",
+      "notes": [
+        {"id": "n6", "kind": "finding", "anchor": "Table 1", "text": "The pretrained model improves accuracy by 4.2 points."},
+        {"id": "n7", "kind": "variable", "anchor": "sec:s3", "text": "Accuracy is the evaluation metric."}
+      ]
+    },
+    {
+      "id": "s4",
+      "title": "4 Conclusion",
+      "notes": [
+        {"id": "n8", "kind": "conclusion", "anchor": "sec:s4", "text": "Pretraining is effective only when enough unlabeled text is available."},
+        {"id": "n9", "kind": "limitation", "anchor": "sec:s4#1", "text": "The study does not cover multilingual transfer."}
+      ]
+    }
+  ]
+}

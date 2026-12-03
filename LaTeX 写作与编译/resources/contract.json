@@ -1,0 +1,79 @@
+{
+  "fields": {
+    "case_id": {
+      "type": "string",
+      "required": true,
+      "description": "原样保留的输入用例标识"
+    },
+    "status": {
+      "type": "string",
+      "required": true,
+      "description": "success / partial / blocked，宁可降级不得高报"
+    },
+    "diagnostics": {
+      "type": "array",
+      "required": true,
+      "description": "全文件扫描的诊断条目，每条含 file/line/severity/code/root_cause/fix_suggestion"
+    },
+    "citations": {
+      "type": "object",
+      "required": true,
+      "description": "cite key → 是否解析到 bib 条目或 bibitem"
+    },
+    "labels": {
+      "type": "object",
+      "required": true,
+      "description": "label → 被 ref 系列命令引用的次数"
+    },
+    "build_manifest": {
+      "type": "object",
+      "required": true,
+      "description": "引擎、编译命令、轮次、宏包/字体依赖说明；只记录输入中真实给出的信息"
+    },
+    "compile_attempt": {
+      "type": "object",
+      "required": true,
+      "description": "有 compile_log 时为日志解析结果及 error/warning 行号；否则 status=not_attempted 并说明原因"
+    },
+    "verification": {
+      "type": "object",
+      "required": true,
+      "description": "引用解析、表格列数、数学定界符、模板必填项、BibTeX 字段、编译验证等机器可判定汇总"
+    },
+    "sources": {
+      "type": "array",
+      "required": true,
+      "description": "输入材料清单：path/role/ext/size_bytes/sha256"
+    },
+    "uncertainty": {
+      "type": "array",
+      "required": true,
+      "description": "未提供编译日志、版本信息、模板清单或无法判定的项"
+    },
+    "changes": {
+      "type": "array",
+      "required": true,
+      "description": "变更记录别名，与 change_records 同步"
+    },
+    "change_records": {
+      "type": "array",
+      "required": true,
+      "description": "每步动作、工具与真实结果"
+    },
+    "artifacts": {
+      "type": "array",
+      "required": true,
+      "description": "实际写入的相对路径"
+    },
+    "validation": {
+      "type": "object",
+      "required": true,
+      "description": "本地检查结论，不是官方分数"
+    },
+    "items": {
+      "type": "array",
+      "required": true,
+      "description": "带证据条目：claim/source_id/paragraph_id/location/quote/status"
+    }
+  }
+}

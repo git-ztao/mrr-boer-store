@@ -1,0 +1,24 @@
+{
+  "case_id": "example-latex-001",
+  "task": "检查给定 LaTeX 源码在模板下是否可编译、引用与表格是否正确",
+  "engine": "pdflatex",
+  "files": [
+    {
+      "path": "main.tex",
+      "content": "\\documentclass[11pt]{article}\n\\usepackage{amsmath}\n\\begin{document}\n\\title{示例论文}\n\\author{Example Author}\n\\maketitle\n\n\\section{引言}\n如式~\\eqref{eq:energy} 所示。\n\\[\nE = mc^2\n\\label{eq:energy}\n\\]\n参见 \\ref{fig:missing}、\\cite{unknown2020} 与 \\cite{smith2020}。\n\n\\begin{table}\n\\centering\n\\begin{tabular}{lcr}\n\\hline\n方法 & 数值 & 备注 \\\\\n\\hline\nA & 0.91 & 好 \\\\\nB & 0.88 & 一般 & 多余 \\\\\n\\hline\n\\end{tabular}\n\\end{table}\n\n\\begin{figure}\n\\centering\n\\includegraphics{example.png}\n\\caption{示例图}\n\\end{figure}\n\n指标 $x 的取值为 1。\n\n\\bibliographystyle{plain}\n\\bibliography{refs}\n\\end{document}\n"
+    },
+    {
+      "path": "refs.bib",
+      "content": "@article{smith2020,\n  title = {示例文献标题},\n  year = {2020}\n}\n"
+    }
+  ],
+  "template": {
+    "name": "示例会议模板",
+    "required": ["\\documentclass", "\\begin{document}", "\\end{document}", "\\title", "\\author", "\\maketitle", "\\begin{abstract}"]
+  },
+  "build": {
+    "command": "pdflatex -interaction=nonstopmode main.tex",
+    "passes": 3
+  },
+  "compile_log": "This is pdfTeX, Version 3.14159265-2.6-1.40.20\n(./main.tex\nLaTeX Warning: Reference `fig:missing' on page 1 undefined on input line 14.\nLaTeX Warning: Citation `unknown2020' on page 1 undefined on input line 14.\n! LaTeX Error: File `graphicx.sty' not found.\nl.30 \\includegraphics{example.png}\n)\n"
+}
