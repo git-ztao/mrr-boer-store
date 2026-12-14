@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0",
+  "case_id": "synthetic-validator-case",
+  "slides": [
+    {
+      "slide_number": 1,
+      "source_slide": "ppt/slides/slide1.xml",
+      "target_layout": "ppt/slideLayouts/slideLayout1.xml",
+      "static_findings": [],
+      "render_findings": [],
+      "content_changes": [],
+      "intentional_exceptions": [],
+      "repair": "none",
+      "status": "pass",
+      "preview": "previews/slide-001.png"
+    }
+  ]
+}

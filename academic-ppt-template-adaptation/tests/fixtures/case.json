@@ -1,0 +1,9 @@
+{
+  "case_id": "synthetic-validator-case",
+  "output_contract": {
+    "fields": {
+      "main_result": {"type": "object"},
+      "evidence": {"type": "array"}
+    }
+  }
+}

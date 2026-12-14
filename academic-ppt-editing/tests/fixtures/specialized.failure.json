@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0",
+  "pages": [
+    {
+      "page_id": "p01",
+      "slide_number": 2,
+      "role": "evidence",
+      "claims": [],
+      "objects": [{"object_id": "2", "claim_ids": ["missing-claim"]}]
+    }
+  ]
+}

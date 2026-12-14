@@ -1,0 +1,115 @@
+---
+name: academic-presentation-organization
+description: Organize existing research material into an audience-specific, time-boxed, evidence-traceable academic presentation with page-level claims, narrative transitions, speaker notes, and Q&A preparation. Use for group meetings, proposals, progress reviews, defenses, and project reviews when goals, audience, duration, or slide count govern selection and order. Do not use for de novo literature review, manuscript drafting, new figure/data creation, isolated cosmetic PPT edits, or template migration without narrative replanning.
+---
+
+# Academic presentation content organization
+
+Turn supplied research into a deliverable argument for a specific audience and clock. The core unit is a source-backed page claim with a role in the narrative, not a compressed paper section.
+
+## Trigger boundary
+
+Trigger on “organize this paper for a 12-minute defense,” “adapt this group meeting for reviewers,” “decide which results belong on the main path,” or “prepare notes and likely questions with source locations.”
+
+Nearby non-triggers:
+
+- A purely local wording/figure/render edit with the page plan already fixed: use a PPT-editing workflow.
+- Only applying a new master, theme, font system, or layouts to an existing deck: use a template-adaptation workflow.
+- Inventing a study, performing a literature review, writing a manuscript, or generating scientific data/figures: outside scope.
+
+When deck construction is also requested, finish the organization first and then produce the real editable presentation required by the case.
+
+## Runtime and dependencies
+
+The evaluator installs this Skill at `/skills/weekly-skill`. Resolve all resources relative to the installed `SKILL.md`. Use `/app/work` for intermediates and `/app/output` for final deliverables.
+
+At run time:
+
+- Read `/input/case.json` and `/input/task.md` completely; inspect actual `/input/materials`, `/input/resources`, any starting deck/template, and `environment/resources.yaml` when present.
+- Treat the actual source files, not topic labels, as scientific authority. Read the case’s `output_contract` before authoring result fields.
+- Python 3.10+ standard library runs supplied checks. Use available PDF/OCR/render/font/Office tools and an available PPTX library or direct OOXML for real artifacts. Do not install globally, use credentials, upload, or invent tool availability.
+- Record observed tools/versions and their limitations. High-level PPTX libraries may not preserve notes, masters, charts, or all package parts; verify rather than assume.
+
+## Procedure
+
+### 1. Establish the communicative brief
+
+Extract the exact audience, occasion, desired decision/understanding, prior knowledge, duration, fixed slide count, language, template, required sections, and Q&A constraints. Translate the goal into an observable outcome, such as “reviewers can identify the supported innovation and its boundary,” without inventing results.
+
+If any brief field is absent, use a clearly labeled conservative planning assumption only when the task permits; otherwise record it as missing. Fixed constraints override defaults. Create `/app/work/run_log.json`, an early honest partial `/app/output/result.json`, and input hashes before expensive processing.
+
+### 2. Build a claim-and-evidence inventory
+
+Read the actual paper and materials. Assign source IDs and record PDF page/section/paragraph, figure/table/panel, or data-table locators. Extract the research question, method, results, limitations, alternative explanations, and exact numbers/units/qualifiers.
+
+For each candidate claim, record `claim`, `evidence_strength`, `source_locators`, `audience_relevance`, `likely_question`, and `main_or_backup`. Use `direct`, `limited`, `indirect`, `speculative`, or `uncertain` only with a stated basis. Never upgrade evidence strength to make a cleaner story. A visually compelling but irrelevant result does not earn a main-path page.
+
+See [references/organization-method.md](references/organization-method.md) for audience models, claim calibration, timing, narrative patterns, and Q&A derivation.
+
+### 3. Design the narrative and time budget
+
+Create `/app/work/narrative_plan.json` before constructing slides. Give each page exactly one primary claim, a narrative role, supporting evidence IDs, a visual source, a transition from the prior page, speaker-note objective, and seconds. Include explicit opening and closing roles.
+
+Select and order pages for the audience’s decision needs rather than paper order. Allocate time by argumentative importance and expected difficulty. Ensure the sum fits the stated duration with any mandated reserve; never assume a universal seconds-per-slide rule. Respect exact slide count, including title, conclusion, and any required Q&A/backup pages. If backup slides would violate a fixed count, keep Q&A in a sidecar and notes instead.
+
+Every main-path result claim must have supporting evidence on the same page or an explicitly linked visual/page. Preserve caveats beside the claim they limit. Plan distinct notes that add interpretation, transition, and qualifications rather than repeat visible text.
+
+### 4. Pre-mortem and Q&A map
+
+Derive questions from actual evidence gaps and audience concerns: mechanism, data provenance, controls/baselines, statistics/assumptions, generalizability, limitations, and next steps. For each, record a source-bounded response outline, the main page that establishes context, supporting source locator, and optional existing backup page.
+
+Do not prepare a confident response unsupported by the source. Use “the supplied material does not establish…” where appropriate. Keep terminology and claim strength identical across slides, notes, and Q&A.
+
+### 5. Realize the editable deck
+
+Use the supplied template’s actual layouts, placeholders, theme, and font hierarchy. Preserve text, shapes, tables, and charts as editable objects where supported. Use original figures when underlying data are absent; preserve figure/table IDs, captions, units, axes, and reference numbering. Never fabricate a chart or use a placeholder as delivered evidence.
+
+Embed the planned notes if the tooling supports them and verify their presence in the saved package. If not, deliver a clearly named notes sidecar, state that notes are not embedded, and mark the relevant contract limitation. Keep any starting deck snapshot and log every substantive selection/reordering change with reason and source IDs.
+
+### 6. Render and test the delivery, not only the file
+
+Export the selected PPTX to PDF and every slide to PNG using an available renderer. Inspect all pages for overflow, clipping, overlap, font/glyph substitution, distorted or cropped figures, contrast, page order, and template consistency. Confirm that each slide visibly supports its single claim and that timing and transitions remain feasible after edits.
+
+Repair by changing selection, splitting/recombining within the fixed count, moving detail to notes/backup, or reflowing. Never shrink text below the template’s readable minimum merely to force fit. Re-render affected pages and record per-page inspection.
+
+### 7. Finalize and preserve the audit trail
+
+Deliver the actual selected deck and previews, the narrative plan, page-level evidence map, Q&A map, timing summary, change records, and run log. In `result.json`, preserve the exact `case_id` and **every original `output_contract` field**, plus actual main-result/artifact paths, sources, status, uncertainties, limitations, and change records.
+
+Use `complete` only when mandatory editable artifacts, notes/notes fallback disclosure, evidence mapping, and rendered inspection satisfy the case. Use `partial` when a usable artifact exists but specified gaps remain. Use `failed` when no main result can be produced. Missing source material, an unsupported scientific inference, and a software failure are different states and must be described separately.
+
+## Outputs
+
+Unless the original contract specifies other names:
+
+- `presentation.pptx`: real editable deck using the supplied template.
+- `presentation.pdf` and `previews/slide-001.png` onward: actual final renders.
+- `narrative_plan.json`: audience/goal, exact page count, per-page claims, transitions, evidence strength, and timing.
+- `evidence_map.json`: each scientific page claim and visual to precise source locators.
+- `qa_map.json`: anticipated questions, bounded response points, source locators, and main/backup page links.
+- `change_records.json` and `run_log.json`: selection decisions, revisions, tool/render commands, hashes, and inspection results.
+- `result.json`: original contract fields and honest execution metadata.
+
+## Failure handling
+
+- Missing audience/time/count: follow explicit case defaults if any; otherwise record assumption or missing constraint, never present it as given.
+- Missing figure or unreadable labels: cite only verified content; keep visual unresolved rather than recreate values.
+- Evidence does not support desired goal: narrow the conclusion and record the mismatch.
+- Too much content for the clock: move detail to notes/backup or omit by documented priority; do not accelerate by claiming unrealistic timing.
+- Template/font/export failure: preserve narrative/evidence sidecars and editable deck when valid, disclose missing render inspection, and remain partial.
+- Time budget risk: save an early deck and plan, then improve high-impact pages first; retain last-known-good snapshots.
+
+## Self-check and illustrative invocation
+
+Run from the installed Skill root:
+
+```bash
+python scripts/contract_guard.py validate --case /input/case.json --result /app/output/result.json --output-root /app/output
+python scripts/specialized_check.py /app/output/narrative_plan.json --slides <required-count> --seconds <required-total-seconds>
+python scripts/pptx_audit.py /app/output/presentation.pptx --json /app/work/final_pptx_audit.json --require-notes
+python tests/test_validators.py
+```
+
+These checks cover contract completeness, timing/count arithmetic, duplicate pages, claim/source structure, Q&A references, OOXML integrity, geometry, and notes parts. They do not prove scientific correctness, audience fit, delivery quality, or glyph-level text fit; source review and visual inspection remain required.
+
+**Illustrative only—not a formal case or prepared answer:** for an actual 10-minute, 8-page reviewer brief, read `/input/case.json`, scaffold with `python scripts/contract_guard.py scaffold --case /input/case.json --result /app/output/result.json`, construct the source inventory and an 8-page/600-second plan only if those constraints truly appear in the case, then produce and inspect the artifacts above. The numbers here demonstrate the interface, not a prescribed answer.

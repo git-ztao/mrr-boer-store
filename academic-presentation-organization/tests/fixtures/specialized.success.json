@@ -1,0 +1,39 @@
+{
+  "schema_version": "1.0",
+  "case_id": "synthetic-validator-case",
+  "brief": {
+    "audience": "synthetic reviewers",
+    "goal": "exercise the validator",
+    "duration_seconds": 120,
+    "slide_count": 2,
+    "assumptions": []
+  },
+  "pages": [
+    {
+      "page_id": "p01",
+      "slide_number": 1,
+      "role": "opening",
+      "primary_claim": "Synthetic opening claim",
+      "evidence_strength": "direct",
+      "source_locators": [{"source_id": "S1", "path": "synthetic-input", "locator": "page 1, paragraph 1"}],
+      "visual_source_ids": [],
+      "transition": "The synthetic close follows.",
+      "notes": "Synthetic notes",
+      "seconds": 50,
+      "question_ids": []
+    },
+    {
+      "page_id": "p02",
+      "slide_number": 2,
+      "role": "close",
+      "primary_claim": "Synthetic bounded conclusion",
+      "evidence_strength": "limited",
+      "source_locators": [{"source_id": "S1", "path": "synthetic-input", "locator": "page 2, paragraph 1"}],
+      "visual_source_ids": [],
+      "transition": "",
+      "notes": "Synthetic notes",
+      "seconds": 70,
+      "question_ids": []
+    }
+  ]
+}

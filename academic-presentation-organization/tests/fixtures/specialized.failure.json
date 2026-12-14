@@ -1,0 +1,29 @@
+{
+  "brief": {"duration_seconds": 120, "slide_count": 2},
+  "pages": [
+    {
+      "page_id": "duplicate",
+      "slide_number": 1,
+      "role": "evidence",
+      "primary_claim": "Synthetic claim",
+      "evidence_strength": "direct",
+      "source_locators": [],
+      "transition": "",
+      "notes": "",
+      "seconds": 50,
+      "question_ids": []
+    },
+    {
+      "page_id": "duplicate",
+      "slide_number": 3,
+      "role": "close",
+      "primary_claim": "",
+      "evidence_strength": "strong",
+      "source_locators": [],
+      "transition": "",
+      "notes": "Synthetic notes",
+      "seconds": 50,
+      "question_ids": []
+    }
+  ]
+}

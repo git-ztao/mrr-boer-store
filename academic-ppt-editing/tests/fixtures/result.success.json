@@ -1,0 +1,11 @@
+{
+  "case_id": "synthetic-validator-case",
+  "status": "complete",
+  "main_result": {"summary": "Synthetic schema test only"},
+  "evidence": [],
+  "sources": [{"source_id": "S1", "path": "synthetic-input"}],
+  "artifacts": [{"path": "artifact.txt", "sha256": "filled by the test"}],
+  "uncertainty": [],
+  "limitations": [],
+  "change_records": []
+}

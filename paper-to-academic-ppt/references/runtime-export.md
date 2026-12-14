@@ -1,0 +1,41 @@
+# Runtime, native export, and recovery contract
+
+## Paths and early result
+
+The skill is installed under `/skills/weekly-skill`, while all internal resources are referenced relatively. At execution read actual `/input/case.json`, `/input/task.md`, paper/materials/resources, template, starting deck, and `environment/resources.yaml` when supplied. Use `/app/work` for scratch and copies and `/app/output` for final artifacts. Never use authoring-machine paths in runtime results.
+
+Create `/app/output/result.json` before expensive work. Preserve exact `case_id`, every original `output_contract` field and type, and honest status/sources/uncertainties/changes (using original equivalent fields where defined). Do not substitute the deck specification for the required result. Save spec, evidence map, and PPTX partials early and revise incrementally.
+
+Suggested names unless overridden: `academic_presentation.pptx`, `academic_presentation.pdf`, `slides/slide-01.png` (or a required contact sheet plus previews), `deck.json`, `evidence.csv`, `audit.json`, and `render-log.json`. Runtime binary artifacts are allowed even though the submission package is text-only.
+
+## Native template and starting deck
+
+Inspect and record actual slide size, masters, layout names, placeholders, theme fonts/colors, footers, source slides, notes, and hashes. A new deck must use the actual required template. An edit/adapt task must load the actual starting deck and map each output slide to `source_slide`; never replace it with a generic new deck.
+
+`build_deck.py` requires already installed `python-pptx`. It records package version and source/template hashes. It does not delete/reorder source slides, overwrite masters/footers, or rasterize the deck. It can preserve many existing objects but cannot guarantee SmartArt, animations, macros, embedded workbooks, equations, or advanced effects. Inspect and disclose conversion losses. Do not use a `.pptx` extension to disguise another format.
+
+Keep all scientific text editable in native text frames, pictures separately movable/croppable, and notes native. A figure that was originally raster remains a picture; that does not make the entire slide uneditable. Image-only equations should be disclosed as such.
+
+## Real rendering and visual inspection
+
+Discover available PowerPoint/LibreOffice rendering and PDF rasterization tools; record executable and actual version/arguments. Do not install globally. Render the final PPTX itself to PDF and every slide to PNG when practical, or provide all requested previews/contact sheet with legibility sufficient for review. Never claim an export based only on a file name.
+
+Check PDF page count against slide count and PNG dimensions/nonzero content. Inspect every slide for text overflow/autofit, tiny labels, missing Chinese/math glyphs, font substitution, bullet changes, crop, image distortion, overlap, citation/footer visibility, contrast, and master/layout fidelity. Compare adaptation output to starting deck where preservation is required. Record fonts as unknown/not checked if no tool can verify them; never fabricate embedding or substitution results.
+
+## Validators and their limits
+
+- `validate_deck.py`: checks fixed count/order, atomic source mapping, figure kind/locator, notes/citations, references, and basic timing.
+- `audit_pptx.py`: opens the PPTX ZIP, follows presentation relationships for slide order, checks expected native text/notes, masters/layouts, slide size, and matching source image bytes when assets are available.
+- `check_result.py`: checks common output-contract shapes, exact case ID, status/provenance, and nonempty PPTX/PDF/PNG signatures.
+
+All explicitly report that scientific/presentation quality is not certified. Source-bound native/LLM review remains required. No literal quote or export pass substitutes for that judgment.
+
+## Failure classes and partial delivery
+
+Use `missing_material`, `encrypted_or_unreadable_pdf`, `missing_figure`, `image_only_equation`, `template_placeholder_mismatch`, `missing_font`, `slide_overflow`, `slide_count_conflict`, `missing_dependency`, `tool_failure`, or `validation_failure` as appropriate. Explain affected slides, missing/degraded artifacts, and impact.
+
+Keep the latest usable PPTX/spec/evidence even when rendering fails. Use `partial` for usable but incomplete native/content/export results and `failed` when no requested result can be produced. Do not silently exceed/reduce fixed slide count, replace a missing figure with invented content, or fabricate a citation, tool version, score, test, or human review.
+
+## Final manifest and resource limits
+
+Refresh hashes after final edits; ensure strict UTF-8 JSON without NaN/Infinity and files physically inside `/app/output`, without symlinks. The submitted skill has at most 50 UTF-8 text files, 500 KB each, 2 MB total, no symlinks. The platform records actual model/case/runtime/budget/native traces; do not add invented benchmark scores. Effectiveness comparisons require same paper, template, software version, and slide limit and are left to actual platform runs.

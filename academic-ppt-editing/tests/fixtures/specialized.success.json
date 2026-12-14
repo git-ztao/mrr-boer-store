@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "pages": [
+    {
+      "page_id": "p01",
+      "slide_number": 1,
+      "role": "evidence",
+      "claims": [
+        {
+          "claim_id": "c01",
+          "text": "Synthetic validator claim",
+          "status": "directly_stated",
+          "sources": [
+            {
+              "source_id": "S1",
+              "path": "synthetic-input",
+              "locator": "synthetic page 1, paragraph 1",
+              "excerpt": "Synthetic validator claim"
+            }
+          ]
+        }
+      ],
+      "objects": [{"object_id": "2", "kind": "text", "claim_ids": ["c01"]}],
+      "uncertainty": []
+    }
+  ]
+}
