@@ -1,1 +1,1 @@
-https://github.com/git-ztao/mrr-boer-store/academic-presentation-organization
+https://github.com/git-ztao/mrr-boer-store/tree/main/academic-presentation-organization
