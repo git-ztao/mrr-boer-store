@@ -12,10 +12,17 @@ python scripts/edit_svg.py --source /app/work/example.svg --operations examples/
 
 The builder fits CJK/long-token text, routes around unrelated entities, embeds the verified vector asset, and uses the same legend entry for the entity mark and legend swatch. The editor retains SVG IDs and editable text, reflows the changed label, and refuses unknown IDs or unreadable overflow. Quantitative length/area/position charts require explicit source-data-driven artwork; the generic entity style link is limited to color/shape/line/brightness.
 
-For a real case, use the actual sources and requested native edit workflow, render final PDF/PNG, and record current source/export hashes plus attributed visual inspection in `render-log.json`. Finish with:
+To produce real PDF/PNG previews and a current render log from the edited example SVG:
 
 ```bash
+python scripts/render_svg.py --svg /app/work/example-edited.svg --pdf /app/work/example-edited.pdf --png /app/work/example-edited.png --dpi 150 --render-log /app/work/example-render-log.json --report /app/work/example-render-report.json
+```
+
+For a real case, use the actual sources and requested native edit workflow, scaffold `/app/output/result.json` with `contract_guard.py scaffold`, render final PDF/PNG with `render_svg.py --render-log ... --report ...`, and record current source/export hashes plus attributed visual inspection in `render-log.json` (leave `unreviewed` if not actually inspected). Finish with optional supporting checks:
+
+```bash
+python scripts/contract_guard.py validate --case /input/case.json --result /app/output/result.json --output-root /app/output
 python scripts/check_result.py --case /input/case.json --output-dir /app/output --kind diagram --require-current-export
 ```
 
-A passing technical check never certifies scientific faithfulness or visual quality.
+A passing technical check never certifies scientific faithfulness or visual quality. Optional check failures never block a usable, honestly disclosed partial result.

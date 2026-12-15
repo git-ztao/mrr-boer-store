@@ -314,6 +314,40 @@ class EngineTests(unittest.TestCase):
                                      [x for pair in invalid_alt.items() for x in pair]), 2)
         self.assertFalse(Path(invalid_alt["--output"]).exists())
 
+    def test_add_textbox_over_image_only_slide_is_editable_and_preserved(self) -> None:
+        source = self.dir / "image-only.pptx"
+        prs = Presentation()
+        slide = prs.slides.add_slide(prs.slide_layouts[6])
+        slide.shapes.add_picture(str(self.image), 0, 0, width=prs.slide_width, height=prs.slide_height)
+        prs.save(source)
+        operations = self.dir / "add-textbox.json"
+        put_json(operations, {"operations": [
+            {"op": "add_textbox", "slide": 1, "box_inches": [1, 1, 5, 1.5],
+             "text": "Editable synthetic overlay", "font_pt": 20, "bold": True,
+             "name": "Editable overlay", "alt_text": "Synthetic overlay over image-only slide"},
+            {"op": "set_notes", "slide": 1, "text": "Synthetic note for an image-only slide"},
+        ]})
+        good = self.paths("image-only-edited")
+        self.assertEqual(engine.main(["edit", "--source", str(source), "--operations", str(operations)] +
+                                     [x for pair in good.items() for x in pair] + ["--require-notes"]), 0)
+        edited = Presentation(good["--output"])
+        overlay = next(shape for shape in edited.slides[0].shapes if shape.name == "Editable overlay")
+        self.assertEqual(overlay.text_frame.text, "Editable synthetic overlay")
+        self.assertEqual(overlay._element.nvSpPr.cNvPr.get("descr"),
+                         "Synthetic overlay over image-only slide")
+        self.assertTrue(any(shape.shape_type == MSO_SHAPE_TYPE.PICTURE for shape in edited.slides[0].shapes))
+        self.assertEqual(edited.slides[0].notes_slide.notes_text_frame.text,
+                         "Synthetic note for an image-only slide")
+        self.assertTrue(audit.audit_pptx(good["--output"], require_notes=True)["ok"])
+        put_json(operations, {"operations": [
+            {"op": "add_textbox", "slide": 1, "box_inches": [1, 1, 5, 1.5],
+             "text": "Duplicate name", "name": "Editable overlay"}]})
+        bad = self.paths("image-only-duplicate")
+        self.assertEqual(engine.main(["edit", "--source", str(good["--output"]),
+                                     "--operations", str(operations)] +
+                                     [x for pair in bad.items() for x in pair]), 2)
+        self.assertFalse(Path(bad["--output"]).exists())
+
     def test_engine_rejects_duplicate_json_and_negative_layout(self) -> None:
         plan = self.dir / "duplicate-json.json"
         plan.write_text('{"slides": [], "slides": []}', encoding="utf-8")

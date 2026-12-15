@@ -531,6 +531,48 @@ class DeckToolTests(unittest.TestCase):
         errors, _ = validate_deck.validate(bad_ref, self.root, self.root)
         self.assertIn("slides[0].claim.source_refs: entries must be nonempty strings", errors)
 
+    def test_template_with_sample_slides_requires_explicit_removal_and_logs_reason(self):
+        template = self.root / "sample-template.pptx"
+        source = Presentation(self.template)
+        sample = source.slides.add_slide(source.slide_layouts[1])
+        sample.shapes.title.text = "Synthetic template sample"
+        source.save(template)
+        self.write_spec()
+        args = self.build_args(template=template)
+        with self.assertRaisesRegex(ValueError, "template contains slides"):
+            build_deck.build(args)
+        args.remove_template_slides = True
+        with self.assertRaisesRegex(ValueError, "template-slide-reason"):
+            build_deck.build(args)
+        args.template_slide_reason = "Synthetic sample slide inspected and intentionally removed"
+        report = build_deck.build(args)
+        self.assertEqual(1, report["template_slides_removed"]["removed_template_slides"])
+        self.assertIn("intentionally removed", report["template_slides_removed"]["reason"])
+        self.assertEqual(2, len(Presentation(self.output).slides))
+
+    def test_image_only_starting_deck_adaptation_layers_editable_text(self):
+        starting = self.root / "image-only-start.pptx"
+        source = Presentation(self.template)
+        for number in (1, 2):
+            slide = source.slides.add_slide(source.slide_layouts[6])
+            slide.shapes.add_picture(str(self.image), 0, 0, width=source.slide_width,
+                                     height=source.slide_height)
+            slide.notes_slide.notes_text_frame.text = f"Old image-only note {number}"
+        source.save(starting)
+        spec = self.spec()
+        spec["slides"][0]["source_slide"] = 1
+        spec["slides"][1]["source_slide"] = 2
+        self.write_spec(spec)
+        report = build_deck.build(self.build_args(template=None, starting_deck=starting))
+        self.assertEqual("starting_deck", report["source_mode"])
+        adapted = Presentation(self.output)
+        for slide in adapted.slides:
+            names = {shape.name for shape in slide.shapes}
+            self.assertTrue(any(name.startswith("Evidence Title ") for name in names))
+            self.assertTrue(any(name.startswith("Evidence Body ") for name in names))
+            self.assertTrue(any(name.startswith("Citations ") for name in names))
+            self.assertTrue(any(shape.shape_type == 13 for shape in slide.shapes))
+
     def test_negative_layout_index_is_rejected(self):
         spec = self.spec()
         for slide in spec["slides"]:

@@ -603,6 +603,65 @@ def add_image_to_slide(package: Package, slide_part: str, operation: dict[str, A
             "container_emu": box, "fitted_box_emu": fitted, "fit": "contain", "crop": "none"}
 
 
+def add_textbox_to_slide(package: Package, slide_part: str, operation: dict[str, Any]) -> dict[str, Any]:
+    text = operation.get("text")
+    if not isinstance(text, str) or not text.strip():
+        raise EngineError("add_textbox requires nonempty string text.")
+    box = inches_box(operation.get("box_inches"))
+    font_pt = operation.get("font_pt", 18)
+    if isinstance(font_pt, bool) or not isinstance(font_pt, (int, float)) or not math.isfinite(font_pt) or font_pt <= 0:
+        raise EngineError("font_pt must be a finite positive number.")
+    bold = operation.get("bold", False)
+    if not isinstance(bold, bool):
+        raise EngineError("bold must be a boolean.")
+    root = package.xml(slide_part)
+    existing = shapes_on_slide(root)
+    ids = [int(i) for shape in existing for i, _ in [shape_identity(shape)] if i.isdigit()]
+    shape_id = max(ids + [1]) + 1
+    name = operation.get("name", f"Inserted text {shape_id}")
+    if not isinstance(name, str) or not name.strip():
+        raise EngineError("Inserted textbox name must be a nonempty string.")
+    if any(existing_name == name for _, existing_name in map(shape_identity, existing)):
+        raise EngineError(f"An object named {name!r} already exists on the slide.")
+    sp = ET.Element(qn(P, "sp"))
+    nv = ET.SubElement(sp, qn(P, "nvSpPr"))
+    c_nv_pr = ET.SubElement(nv, qn(P, "cNvPr"), {"id": str(shape_id), "name": name})
+    if "alt_text" in operation:
+        if not isinstance(operation["alt_text"], str):
+            raise EngineError("alt_text must be a string when supplied.")
+        c_nv_pr.set("descr", operation["alt_text"])
+    ET.SubElement(nv, qn(P, "cNvSpPr"), {"txBox": "1"})
+    ET.SubElement(nv, qn(P, "nvPr"))
+    sp_pr = ET.SubElement(sp, qn(P, "spPr"))
+    set_xfrm(sp, box)
+    geometry = ET.SubElement(sp_pr, qn(A, "prstGeom"), {"prst": "rect"})
+    ET.SubElement(geometry, qn(A, "avLst"))
+    ET.SubElement(sp_pr, qn(A, "noFill"))
+    tx_body = ET.SubElement(sp, qn(P, "txBody"))
+    body_pr = ET.SubElement(tx_body, qn(A, "bodyPr"), {
+        "wrap": "square", "lIns": "91440", "tIns": "45720", "rIns": "91440", "bIns": "45720"})
+    ET.SubElement(body_pr, qn(A, "noAutofit"))
+    ET.SubElement(tx_body, qn(A, "lstStyle"))
+    for line in text.split("\n"):
+        paragraph = ET.SubElement(tx_body, qn(A, "p"))
+        run = ET.SubElement(paragraph, qn(A, "r"))
+        run_props = ET.SubElement(run, qn(A, "rPr"), {"lang": "en-US", "sz": str(round(font_pt * 100))})
+        if bold:
+            run_props.set("b", "1")
+        node = ET.SubElement(run, qn(A, "t"))
+        node.text = line
+        if line.startswith(" ") or line.endswith(" "):
+            node.set(qn(XML, "space"), "preserve")
+    root.find("p:cSld/p:spTree", NS).append(sp)
+    record: dict[str, Any] = {"text": text, "box_emu": box, "shape_id": shape_id, "shape_name": name,
+                              "font_pt": float(font_pt), "bold": bold,
+                              "alt_text": operation.get("alt_text")}
+    if operation.get("fit"):
+        record["text_fit"] = direct_text_fit(sp, operation["fit"] if isinstance(operation["fit"], dict) else {}, box)
+    package.put_xml(slide_part, root)
+    return record
+
+
 def notes_factory() -> Package:
     try:
         from pptx import Presentation
@@ -658,6 +717,9 @@ def apply_operation(package: Package, operation: dict[str, Any]) -> dict[str, An
             record[metadata_key] = operation[metadata_key]
     if kind == "add_image":
         result = add_image_to_slide(package, slide_part, operation)
+        record.update(result); return record
+    if kind == "add_textbox":
+        result = add_textbox_to_slide(package, slide_part, operation)
         record.update(result); return record
     if kind == "set_notes":
         record.update(set_notes(package, slide_part, operation.get("text"))); return record

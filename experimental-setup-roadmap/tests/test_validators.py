@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """Synthetic interface fixtures only; no official case content or prepared output."""
+import contextlib
 import hashlib
+import importlib.util
+import io
 import json
+import shutil
 import sys
 import tempfile
 import unittest
@@ -14,6 +18,21 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from validate_model import validate
 from build_svg import build, wrap_text
 from check_result import check, check_current_export
+import contract_guard
+import render_svg
+
+
+SYNTHETIC_SVG = (
+    '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="140" viewBox="0 0 240 140">'
+    '<rect width="240" height="140" fill="#ffffff"/>'
+    '<text x="20" y="70" font-size="16" fill="#000000">Synthetic render</text></svg>'
+)
+
+
+def real_svg_renderer_available():
+    if importlib.util.find_spec("pymupdf") or importlib.util.find_spec("cairosvg"):
+        return True
+    return bool(shutil.which("inkscape") or shutil.which("rsvg-convert") or shutil.which("rsvg-convert.exe"))
 
 
 def valid_fixture():
@@ -213,6 +232,120 @@ class ResultTests(unittest.TestCase):
             (root / "figure.svg").write_text("changed after render", encoding="utf-8")
             errors = check_current_export(root)
             self.assertTrue(any("source hash is stale" in error for error in errors))
+
+
+class ContractGuardTests(unittest.TestCase):
+    def case(self):
+        return {"case_id": "synthetic-contract",
+                "output_contract": {"fields": {"answer": {"type": "string"}, "evidence": {"type": "array"}}}}
+
+    def test_scaffold_keeps_all_contract_fields_and_partial_status(self):
+        result = contract_guard.scaffold_result(self.case())
+        self.assertEqual(result["case_id"], "synthetic-contract")
+        self.assertEqual(result["status"], "partial")
+        self.assertIn("answer", result)
+        self.assertIn("evidence", result)
+        self.assertIsNone(result["answer"])
+        self.assertEqual(result["sources"], [])
+
+    def test_validate_complete_type_and_hash_failures(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            artifact = root / "artifact.txt"
+            artifact.write_text("synthetic", encoding="utf-8")
+            digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
+            result = contract_guard.scaffold_result(self.case())
+            result.update({"status": "complete", "answer": "synthetic", "evidence": ["synthetic"],
+                           "main_result": "synthetic", "sources": [{"id": "S1"}],
+                           "artifacts": [{"path": "artifact.txt", "sha256": digest}]})
+            self.assertTrue(contract_guard.validate_result(self.case(), result, root)["ok"])
+            aliased = dict(result)
+            aliased["uncertainties"] = aliased.pop("uncertainty")
+            aliased["changes"] = aliased.pop("change_records")
+            self.assertTrue(contract_guard.validate_result(self.case(), aliased, root)["ok"])
+            wrong_type = dict(result, answer=["not", "a", "string"])
+            report = contract_guard.validate_result(self.case(), wrong_type, root)
+            self.assertFalse(report["ok"])
+            self.assertTrue(any("does not match declared type" in error for error in report["errors"]))
+            stale = dict(result, artifacts=[{"path": "artifact.txt", "sha256": "0" * 64}])
+            report = contract_guard.validate_result(self.case(), stale, root)
+            self.assertTrue(any("sha256 mismatch" in error for error in report["errors"]))
+
+    def test_cli_scaffold_refuses_overwrite_and_validate_reports_missing_field(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            case_path = root / "case.json"
+            case_path.write_text(json.dumps(self.case()), encoding="utf-8")
+            result_path = root / "result.json"
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(contract_guard.main(["scaffold", "--case", str(case_path), "--result", str(result_path)]), 0)
+                self.assertEqual(contract_guard.main(["scaffold", "--case", str(case_path), "--result", str(result_path)]), 2)
+            data = json.loads(result_path.read_text(encoding="utf-8"))
+            del data["answer"]
+            result_path.write_text(json.dumps(data), encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(contract_guard.main(["validate", "--case", str(case_path), "--result", str(result_path),
+                                                      "--output-root", str(root)]), 1)
+
+
+class RendererTests(unittest.TestCase):
+    def test_invalid_pdf_and_png_are_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            fake_pdf = root / "fake.pdf"
+            fake_pdf.write_bytes(b"not a pdf")
+            with self.assertRaises(ValueError):
+                render_svg.check_pdf(fake_pdf)
+            fake_png = root / "fake.png"
+            fake_png.write_bytes(b"\x89PNG\r\n\x1a\n")
+            with self.assertRaises(ValueError):
+                render_svg.check_png(fake_png)
+
+    @unittest.skipUnless(real_svg_renderer_available(), "no local SVG renderer installed")
+    def test_real_render_writes_pdf_png_log_report_and_unreviewed_inspection(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            svg = root / "diagram.svg"
+            svg.write_text(SYNTHETIC_SVG, encoding="utf-8")
+            pdf, png = root / "diagram.pdf", root / "diagram.png"
+            log_path, report_path = root / "render-log.json", root / "render-report.json"
+            with patch.object(sys, "argv", ["render_svg.py", "--svg", str(svg), "--pdf", str(pdf), "--png", str(png),
+                                            "--dpi", "72", "--render-log", str(log_path), "--report", str(report_path)]), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                code = render_svg.main()
+            self.assertEqual(code, 0)
+            self.assertTrue(pdf.read_bytes().startswith(b"%PDF-"))
+            self.assertTrue(png.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+            self.assertEqual(report["status"], "pass")
+            self.assertEqual(report["counters"]["exports_succeeded"], 2)
+            log = json.loads(log_path.read_text(encoding="utf-8"))
+            self.assertEqual(log["visual_inspection"]["status"], "unreviewed")
+            self.assertEqual(log["source"]["sha256"], hashlib.sha256(svg.read_bytes()).hexdigest())
+            for item in log["artifacts"]:
+                self.assertEqual(item["sha256"], hashlib.sha256((root / item["path"]).read_bytes()).hexdigest())
+            # Optional strict check correctly requires an actual reviewed inspection.
+            self.assertTrue(any("reviewed" in error for error in check_current_export(root)))
+            log["visual_inspection"] = {"status": "reviewed", "reviewer": "synthetic-test",
+                                        "defects": [], "findings": ["synthetic preview inspected"]}
+            log_path.write_text(json.dumps(log), encoding="utf-8")
+            self.assertEqual(check_current_export(root), [])
+
+    def test_missing_svg_fails_honestly_with_failed_report(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            report_path = root / "render-report.json"
+            with patch.object(sys, "argv", ["render_svg.py", "--svg", str(root / "missing.svg"),
+                                            "--pdf", str(root / "x.pdf"), "--png", str(root / "x.png"),
+                                            "--report", str(report_path)]), \
+                    contextlib.redirect_stderr(io.StringIO()):
+                code = render_svg.main()
+            self.assertEqual(code, 2)
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+            self.assertEqual(report["status"], "failed")
+            self.assertIn("SVG not found", report["error"])
+            self.assertFalse((root / "x.pdf").exists())
+            self.assertFalse((root / "x.png").exists())
 
 
 if __name__ == "__main__":

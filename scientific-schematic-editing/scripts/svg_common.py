@@ -60,7 +60,7 @@ def wrap_text(label, max_width, font_size):
             if not line and token.isspace():
                 continue
             if text_width(line + token, font_size) <= max_width:
-                line = (line + token).rstrip()
+                line += token
                 continue
             if line:
                 lines.append(line.rstrip())
@@ -68,9 +68,16 @@ def wrap_text(label, max_width, font_size):
             token = token.lstrip()
             if not token:
                 continue
-            pieces = _split_oversize(token.rstrip(), max_width, font_size)
+            if text_width(token, font_size) <= max_width:
+                line = token
+                continue
+            core = token.rstrip()
+            trailing = token[len(core):]
+            pieces = _split_oversize(core, max_width, font_size)
             lines.extend(pieces[:-1])
             line = pieces[-1] if pieces else ""
+            if trailing and text_width(line + trailing, font_size) <= max_width:
+                line += trailing
         if line or not lines:
             lines.append(line.rstrip())
     return lines or [""]

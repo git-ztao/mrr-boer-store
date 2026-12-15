@@ -120,6 +120,40 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(data["metrics"]["inspected_pages"], 2)
         self.assertEqual(data["metrics"]["visual_issue_pages"], 0)
 
+    def test_verify_png_only_requires_explicit_allow_flag(self):
+        pptx = self.assets / "synthetic-start.pptx"
+        _, previews = self.synthetic_pdf_and_previews()
+        missing_pdf = self.dir / "missing.pdf"
+        inspection = self.inspection(pptx, previews)
+        strict_report = self.dir / "strict-png-only.json"
+        code = render.main(["verify", "--pptx", str(pptx), "--pdf", str(missing_pdf),
+            "--png-dir", str(previews), "--inspection", str(inspection),
+            "--require-inspection", "--report", str(strict_report)])
+        self.assertEqual(code, 1)
+        self.assertIn("PDF is missing", json.loads(strict_report.read_text(encoding="utf-8"))["errors"][0])
+        allowed_report = self.dir / "allowed-png-only.json"
+        code = render.main(["verify", "--pptx", str(pptx), "--pdf", str(missing_pdf),
+            "--png-dir", str(previews), "--inspection", str(inspection),
+            "--require-inspection", "--allow-missing-pdf", "--report", str(allowed_report)])
+        self.assertEqual(code, 0)
+        data = json.loads(allowed_report.read_text(encoding="utf-8"))
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["pdf_status"], "missing_allowed")
+        self.assertEqual(data["metrics"]["png_pages"], 2)
+        self.assertEqual(data["metrics"]["inspected_pages"], 2)
+        self.assertTrue(data["warnings"])
+
+    @unittest.skipUnless(importlib.util.find_spec("fitz") is not None, "PyMuPDF not installed")
+    def test_pymupdf_rasterization_fallback_produces_real_pngs(self):
+        pdf, _ = self.synthetic_pdf_and_previews()
+        previews = self.dir / "pymupdf-previews"
+        record = render.rasterize_with_pymupdf(pdf, previews, dpi=72)
+        self.assertEqual(record["method"], "pymupdf")
+        self.assertEqual(record["png_count"], 2)
+        self.assertEqual(sorted(p.name for p in previews.glob("*.png")),
+                         ["slide-01.png", "slide-02.png"])
+        self.assertEqual(render.png_record(previews / "slide-01.png")["slide_number"], 1)
+
     def test_verify_natural_sorts_double_digit_png_pages(self):
         prs = Presentation(self.assets / "synthetic-template.pptx")
         for number in range(10):

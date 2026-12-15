@@ -53,7 +53,9 @@ Complex figures, tables, and equations may require native Office editing. Generi
 
 ## 7. Render, audit, rehearse
 
-Audit the actual PPTX package for slide order, editable text, notes, named/indexed layout relationships, source-asset inclusion, managed-shape overlap/bounds, explicit minimum font sizes, and estimated text overflow. Then export to PDF and render PNG previews. Compare all slides at presentation size: unexpected renderer-specific wrapping, font/glyph substitution, bullet changes, crop, figure readability, citations, footers, and master fidelity. The package audit is conservative and does not measure actual font glyphs; file-open or audit success alone is insufficient.
+Audit the actual PPTX package for slide order, editable text, notes, named/indexed layout relationships, source-asset inclusion, managed-shape overlap/bounds, explicit minimum font sizes, and estimated text overflow (optional quality aid; do not let it block a valid deliverable). Then export to PDF and render PNG previews, using LibreOffice/soffice + pdftoppm when present or the runtime's `office-renderer`/`pdf-render-tool` fallback on the actual PPTX/PDF when absent; verify real outputs with `render_workflow.py verify`. Compare all slides at presentation size: unexpected renderer-specific wrapping, font/glyph substitution, bullet changes, crop, figure readability, citations, footers, and master fidelity. The package audit is conservative and does not measure actual font glyphs; file-open or audit success alone is insufficient.
+
+Image-only slides or equations keep their original picture; disclose that internal content is not natively editable and overlay native text/notes where needed. Fixed slide count and time take precedence: choose minimum evidence and disclose exclusions instead of exceeding limits. Author tests are maintenance-only and not required during official case execution.
 
 Perform three reviews:
 

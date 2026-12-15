@@ -55,13 +55,20 @@ def contract_fields(contract):
     """Return (field-name to descriptor mapping, unsupported-shape errors)."""
     if contract is None:
         return {}, []
+    if isinstance(contract, str):
+        try:
+            contract = json.loads(contract, object_pairs_hook=_object_without_duplicate_keys,
+                                  parse_constant=_reject_nonfinite)
+        except (json.JSONDecodeError, ValueError) as exc:
+            return {}, [f"output_contract: invalid embedded JSON: {exc}"]
+        return contract_fields(contract)
     if isinstance(contract, list):
         fields, errors = {}, []
         for item in contract:
             if isinstance(item, str) and item.strip():
                 name, descriptor = item, {}
             elif isinstance(item, dict):
-                name = item.get("name", item.get("key"))
+                name = next((item.get(key) for key in ("name", "field", "key") if isinstance(item.get(key), str) and item.get(key).strip()), None)
                 if not isinstance(name, str) or not name.strip():
                     return {}, ["output_contract list contains an unsupported field descriptor"]
                 descriptor = item
@@ -76,14 +83,20 @@ def contract_fields(contract):
     if "fields" in contract:
         return contract_fields(contract["fields"])
     if isinstance(contract.get("properties"), dict):
-        return dict(contract["properties"]), []
-    if isinstance(contract.get("required"), list) and set(contract).issubset(CONTRACT_META):
-        return _fields_from_names(contract["required"])
+        fields = dict(contract["properties"])
+        required = contract.get("required", [])
+        if isinstance(required, list):
+            for name in required:
+                if isinstance(name, str) and name not in fields:
+                    fields[name] = {}
+        return fields, []
     keys = [key for key in contract if key not in CONTRACT_META]
-    if keys and all(isinstance(contract[key], (dict, str)) for key in keys):
-        return {key: contract[key] for key in keys}, []
     if not keys and isinstance(contract.get("required"), list):
         return _fields_from_names(contract["required"])
+    if keys:
+        # Direct field->specification mapping. Descriptor values may be objects,
+        # type strings, lists, or human descriptions; preserve every field name.
+        return {key: contract[key] for key in keys}, []
     return {}, ["output_contract: unrecognized shape; manually verify every original field"]
 
 
@@ -219,7 +232,9 @@ def check(case, output_dir, kind):
     except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
         return [f"result.json: {exc}"], warnings
     case_id = case.get("case_id") if isinstance(case, dict) else None
-    if not isinstance(case_id, str) or not case_id.strip():
+    if case_id is None and isinstance(case, dict):
+        case_id = case.get("id")
+    if isinstance(case_id, bool) or not isinstance(case_id, (str, int)) or not str(case_id).strip():
         errors.append("case.json: top-level case_id must be a nonempty string")
     elif result.get("case_id") != case_id:
         errors.append("result.json: case_id does not exactly match case.json")
@@ -228,6 +243,9 @@ def check(case, output_dir, kind):
     for field, descriptor in fields.items():
         if field not in result:
             errors.append(f"result.json: missing original output_contract field {field!r}")
+        elif result[field] is None:
+            if result.get("status") == "complete":
+                errors.append(f"result.json: complete result has unresolved contract field {field!r}")
         else:
             type_error = _check_declared_type(result, field, descriptor)
             if type_error:

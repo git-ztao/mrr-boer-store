@@ -384,9 +384,12 @@ def build(spec):
         label = e["label"] or (e["relation"] if e["relation"] in {"phosphorylation", "ubiquitination", "modification", "recruitment", "transport", "unknown"} else "")
         if label:
             x, y, segment_length = edge_label_position(e["points"])
-            if text_width(label, fs * .78) > max(80, segment_length - 8):
+            label_size = fs * .78
+            label_width = text_width(label, label_size)
+            if label_width > max(80, segment_length - 8):
                 warnings.append(f'edge {e["id"]}: label exceeds longest segment; add a bend or shorten label')
-            out.append(f'<text x="{fmt(x)}" y="{fmt(y)}" text-anchor="middle" font-family="{esc(family)}" font-size="{fmt(fs * .78)}" fill="{e["stroke"]}" stroke="#ffffff" stroke-width="3" paint-order="stroke">{esc(label)}</text>')
+            out.append(f'<rect x="{fmt(x - label_width / 2 - 2)}" y="{fmt(y - label_size * .86)}" width="{fmt(label_width + 4)}" height="{fmt(label_size * 1.12)}" fill="#ffffff" stroke="none"/>')
+            out.append(f'<text x="{fmt(x)}" y="{fmt(y)}" text-anchor="middle" font-family="{esc(family)}" font-size="{fmt(label_size)}" fill="{e["stroke"]}">{esc(label)}</text>')
         for other in spec["nodes"]:
             if other["id"] in {e["source"], e["target"]}:
                 continue

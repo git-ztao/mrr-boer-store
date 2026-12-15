@@ -1,5 +1,18 @@
 # Runtime, export, and recovery contract
 
+## Official runtime fast path
+
+The official budget is 64 model requests, 900 s, and 16384 tokens per response. During official case execution, use this shortest route and stop when the contract is complete or honestly partial:
+
+1. inspect `/input/case.json`, `/input/task.md`, actual materials/resources, and the original `output_contract`;
+2. `python scripts/contract_guard.py scaffold --case /input/case.json --result /app/output/result.json` for an early honest `partial` result that preserves every contract field;
+3. preserve a supplied native source on a copy under `/app/work`, or build the actual editable diagram from `/app/work/model.json` with `build_svg.py`;
+4. `python scripts/render_svg.py --svg <final.svg> --pdf <final.pdf> --png <final.png> --dpi <dpi> --render-log /app/output/render-log.json --report /app/output/render-report.json` for real PDF/PNG exports with observed renderer/version and current hashes;
+5. open the actual previews and record attributed observations in `render-log.json` (`visual_inspection.status` stays `unreviewed` unless actually inspected);
+6. fill every original contract field, refresh hashes, set truthful status, optionally run `contract_guard.py validate` or `check_result.py --require-current-export`, and stop.
+
+Author unit tests are maintenance checks and are not run during official case execution. Optional validators are supporting checks: a failure (for example unreviewed inspection) must not block or delete usable artifacts—keep them, disclose the limit, and remain `partial`.
+
 ## Paths and early saves
 
 The installed skill may be at `/skills/weekly-skill`; all resource references in this package are relative to its root. At execution use `/app/work` for scratch and `/app/output` for final artifacts. Read `/input/case.json`, `/input/task.md`, actual material/resource files, and `environment/resources.yaml` when available. Never use this authoring machine's paths in a case result.
@@ -31,15 +44,17 @@ The generic builder is intentionally conservative. It draws boxes, ports, direct
 
 Render from the final SVG/native source, not from an unrelated mockup. Respect requested physical dimensions and PNG pixel dimensions/resolution. Use a renderer that supports the required fonts. PDF can contain vector geometry and text; check rather than assume. Rasterize the exported PDF for an additional inspection when useful, but also provide the directly requested PNG.
 
+`scripts/render_svg.py` wraps real local export for SVG sources. It auto-detects PyMuPDF, CairoSVG, Inkscape, `rsvg-convert`, or Playwright; validates PDF/PNG structure and PNG dimensions; checks that the editable SVG did not change during rendering; and records observed renderer, version, command, source hash and artifact hashes. With `--render-log` it writes `render-log.json` with `visual_inspection.status: "unreviewed"`; with `--report` it writes a machine-readable pass/fail report. It fails nonzero with an honest report when no real export is produced (no simulated outputs). For native-only sources, use an actually available native exporter and record equivalent provenance.
+
 Inspect actual file signatures and nonzero size. A `.pdf` or `.png` extension alone is not evidence. `check_result.py` performs basic signature and dimension checks. Visual review must still detect clipped text, overlaps, blank pages, substitution, wrong arrowheads, and color/gray-scale failures.
 
-For the final current-export check, `render-log.json` has `source: {path, sha256}`, `artifacts: [{path, kind: "pdf"|"png", sha256}]`, and `visual_inspection: {status: "reviewed", reviewer: "actual reviewer/model", findings: [...]}`. Paths must remain under `/app/output`. Use `not_reviewed` while inspection is pending, never prefill `reviewed`. Any later source/export edit requires rerendering, reinspection, and new hashes.
+For the final current-export check, `render-log.json` has `source: {path, sha256}`, `artifacts: [{path, kind: "pdf"|"png", sha256}]`, and `visual_inspection: {status: "reviewed", reviewer: "actual reviewer/model", findings: [...]}`. Paths must remain under `/app/output`. `render_svg.py` leaves inspection `unreviewed`; replace it only after actually inspecting, never prefill `reviewed`. Any later source/export edit requires rerendering, reinspection, and new hashes.
 
 Record font discovery/substitution and embedding checks using available PDF/font tools. If embedding cannot be inspected, state `not_checked` or `unknown`, never `embedded`. For CMYK or other specialized requirements, use a capable available exporter and record its actual color output; do not claim conversion based on an RGB SVG setting.
 
 ## Validation and result status
 
-`validate_model.py` returns nonzero for structural, evidence-reference, dependency, and explicit-geometry errors. `build_svg.py` emits deterministic fitted text, obstacle-routed paths, noncolliding step badges, and portable inline styles; it refuses unreadable overflow and explicit routes through unrelated nodes. `check_result.py` rejects duplicate/non-finite JSON, verifies common output-contract shapes and declared field types, exact case ID, required status/provenance records, and artifact presence/signatures. With `--require-current-export`, a complete result also needs `render-log.json` whose source and PDF/PNG hashes match current files and whose visual inspection has `status: "reviewed"` plus a nonempty `reviewer`. These are supporting checks, not a scientific or visual judge. Scientific judgments remain source-bound native/LLM review, as required by the organizer; export or literal-quote checks cannot certify them.
+`validate_model.py` returns nonzero for structural, evidence-reference, dependency, and explicit-geometry errors. `build_svg.py` emits deterministic fitted text, obstacle-routed paths, noncolliding step badges, and portable inline styles; it refuses unreadable overflow and explicit routes through unrelated nodes. `contract_guard.py` scaffolds and validates common contract shapes (mapping, field list, JSON-Schema-like, embedded JSON string), preserving every original field and declared type; it checks exact `case_id`, `status`, required provenance arrays, artifact existence, containment under the output root, and declared SHA-256 hashes. `check_result.py` adds stricter JSON/artifact-signature checks. With `--require-current-export`, a complete result also needs `render-log.json` whose source and PDF/PNG hashes match current files and whose visual inspection has `status: "reviewed"` plus a nonempty `reviewer`. These are supporting checks, not a scientific or visual judge. Scientific judgments remain source-bound native/LLM review, as required by the organizer; export or literal-quote checks cannot certify them. Optional check failures (including unreviewed exports) never invalidate a usable, honestly disclosed `partial` result.
 
 On failure, retain logs and the latest usable editable artifact. Distinguish:
 

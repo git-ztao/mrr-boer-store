@@ -5,7 +5,7 @@
 <rect id="background" x="0" y="0" width="100%" height="100%" fill="#ffffff"/>
 <g id="layer-title" font-family="Arial, Helvetica, sans-serif" fill="#111111">
 <text id="title-text" x="500" y="40" font-size="20" data-text-fit="estimated" text-anchor="middle" font-weight="bold">
-<tspan x="500" dy="0">Syntheticgroupedbarchart</tspan>
+<tspan x="500" dy="0">Synthetic grouped bar chart</tspan>
 </text>
 </g>
 <g id="layer-legend" font-family="Arial, Helvetica, sans-serif" fill="#111111">
@@ -22,7 +22,7 @@
 </text>
 </g>
 <text id="error-label" x="20" y="95.12" font-size="11.52" data-text-fit="estimated">
-<tspan x="20" dy="0">Errorbars:source-suppliedSEinthissyntheticinput;nostatisticwascalculated</tspan>
+<tspan x="20" dy="0">Error bars: source-supplied SE in this synthetic input; no statistic was calculated</tspan>
 </text>
 </g>
 <g id="layer-axes" fill="none" stroke="#222222" stroke-width="1">
@@ -51,10 +51,10 @@
 </g>
 <g id="layer-labels" font-family="Arial, Helvetica, sans-serif" fill="#111111">
 <text id="axis-x-label" x="500" y="595.76" font-size="16" data-text-fit="estimated" text-anchor="middle">
-<tspan x="500" dy="0">Syntheticcondition</tspan>
+<tspan x="500" dy="0">Synthetic condition</tspan>
 </text>
 <text id="axis-y-label" x="0" y="0" font-size="16" data-text-fit="estimated" text-anchor="middle" transform="translate(32.8 330.304) rotate(-90)">
-<tspan x="0" dy="0">Syntheticresponse(arbitraryunit)</tspan>
+<tspan x="0" dy="0">Synthetic response (arbitrary unit)</tspan>
 </text>
 </g>
 <g id="layer-lines" fill="none" stroke-width="2">
@@ -79,7 +79,7 @@
 </g>
 <g id="layer-footnotes" font-family="Arial, Helvetica, sans-serif" fill="#444444">
 <text id="footnote-0" x="20" y="623.76" font-size="11.2" data-text-fit="estimated">
-<tspan x="20" dy="0">Syntheticinterfaceillustration;valuesarenotobservationsoraformalcaseresult.</tspan>
+<tspan x="20" dy="0">Synthetic interface illustration; values are not observations or a formal case result.</tspan>
 </text>
 </g>
 </svg>

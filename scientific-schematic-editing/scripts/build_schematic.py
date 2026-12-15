@@ -313,9 +313,11 @@ def build(spec, warnings):
         if e["label"]:
             x, y, segment_length = edge_label_position(e["points"])
             label_size = fs * .8
-            if text_width(e["label"], label_size) > max(80, segment_length - 8):
+            label_width = text_width(e["label"], label_size)
+            if label_width > max(80, segment_length - 8):
                 warnings.append(f'edge {e["id"]}: label exceeds longest segment; add a bend or shorten label')
-            out.append(f'<text x="{fmt(x)}" y="{fmt(y)}" text-anchor="middle" font-family="{html.escape(family, quote=True)}" font-size="{fmt(label_size)}" fill="{e["stroke"]}" stroke="#ffffff" stroke-width="3" paint-order="stroke">{html.escape(e["label"])}</text>')
+            out.append(f'<rect x="{fmt(x - label_width / 2 - 2)}" y="{fmt(y - label_size * .86)}" width="{fmt(label_width + 4)}" height="{fmt(label_size * 1.12)}" fill="#ffffff" stroke="none"/>')
+            out.append(f'<text x="{fmt(x)}" y="{fmt(y)}" text-anchor="middle" font-family="{html.escape(family, quote=True)}" font-size="{fmt(label_size)}" fill="{e["stroke"]}">{html.escape(e["label"])}</text>')
         for other in spec["nodes"]:
             if other["id"] in {e["source"], e["target"]}:
                 continue

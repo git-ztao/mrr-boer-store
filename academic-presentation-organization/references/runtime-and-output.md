@@ -1,5 +1,19 @@
 # Runtime, plan schema, and recovery
 
+## Official runtime fast path
+
+The official budget is 64 model requests, 900 s, and 16384 tokens per response. In official case execution the primary executable route is **`deck_engine.py` → `render_audit.py` → `contract_guard.py`**:
+
+1. inspect `/input/case.json`, `/input/task.md`, actual materials/resources, the supplied template PPTX (masters/layouts/placeholders), any starting deck, images, and the original `output_contract`;
+2. `python scripts/contract_guard.py scaffold --case /input/case.json --result /app/output/result.json` for an early honest `partial` result preserving every contract field;
+3. write the constrained narrative plan (exact audience, fixed slide count, exact duration sum, one claim per page, source locators, notes, transitions, actual template/layout, real images);
+4. `python scripts/deck_engine.py build --plan ... --output /app/output/presentation.pptx --change-log ... --audit ... --require-notes` using the actual template/layouts, or `deck_engine.py edit` / `adapt` when an actual supplied starting deck must be preserved;
+5. `python scripts/render_audit.py render /app/output/presentation.pptx --output-dir /app/output --work-dir /app/work/render --log /app/output/render-log.json --inspection-template /app/work/inspection.json` for real LibreOffice/`pdftoppm` PDF + per-slide PNGs (or an honest failure log when tools are absent);
+6. open the actual PNGs, then record attributed per-slide observations in the inspection JSON (keep `not_reviewed` if not actually inspected), optionally run `render_audit.py check`;
+7. fill every original contract field and current hashes, set truthful status, optionally run `contract_guard.py validate`, and stop.
+
+Author unit tests are maintenance checks and are not run during official case execution. Optional validators (`specialized_check.py`, `pptx_audit.py --strict-geometry`, `render_audit.py check`, `contract_guard.py validate`) are supporting checks: a failure must not block or delete usable artifacts—keep them, disclose the gap, and remain `partial`.
+
 ## Actual-input discovery
 
 Read `/input/case.json` and `/input/task.md`; enumerate actual `/input/materials` and `/input/resources`; inspect `environment/resources.yaml` when available. Preserve source bytes and hashes. The public challenge description is not a source of case-specific scientific facts.
@@ -8,7 +22,7 @@ Parse the case’s actual `output_contract` before writing `result.json`. It may
 
 ## Early and incremental saves
 
-Create `/app/work` and `/app/output`; write an honest partial result before extraction. Save source inventory, claim inventory, narrative plan, Q&A map, first editable deck, and first renders as soon as each exists. Update JSON atomically using a same-directory temporary file and replacement. Keep version snapshots in `/app/work` and copy only selected final artifacts to `/app/output`.
+Create `/app/work` and `/app/output`; run `python scripts/contract_guard.py scaffold --case /input/case.json --result /app/output/result.json` to write an honest partial result before extraction. Save source inventory, claim inventory, narrative plan, Q&A map, first editable deck, and first renders as soon as each exists. Update JSON atomically using a same-directory temporary file and replacement. Keep version snapshots in `/app/work` and copy only selected final artifacts to `/app/output`. `contract_guard.py scaffold` refuses to overwrite an existing result; edit the scaffold in place.
 
 ## Narrative plan schema
 
@@ -59,11 +73,11 @@ Record editorial decisions (`main`, `backup`, `notes`, `omit`) with reasons and 
 
 Run `render_audit.py render` with the final PPTX, `/app/output`, a separate `/app/work/render` directory, and explicit log/template paths. The script discovers actual LibreOffice and `pdftoppm`, records executable versions/commands, checks PPTX slide count against generated PNG count, and stores current source/PDF/PNG hashes. It writes every inspection page as `not_reviewed`; this is not a visual pass.
 
-After opening each PNG at intended viewing size, record per-slide `status: "reviewed"`, actual `reviewer`, current `source_png_sha256`, `defects`, and notes. `render_audit.py check` rejects stale/missing artifacts, missing attribution, unreviewed pages, unresolved defects, and inspection hashes that do not match current PNGs. A successful check is current-file plus recorded-inspection evidence, not scientific or rhetorical certification. Missing renderers or export failure produce an honest failure log and require `partial` when previews were mandatory.
+After opening each PNG at intended viewing size, record per-slide `status: "reviewed"`, actual `reviewer`, current `source_png_sha256`, `defects`, and notes. Leave pages `not_reviewed` when they were not actually inspected and disclose that limit. `render_audit.py check` rejects stale/missing artifacts, missing attribution, unreviewed pages, unresolved defects, and inspection hashes that do not match current PNGs; treat it as an optional supporting check that must not block delivery of the real PPTX/plan. A successful check is current-file plus recorded-inspection evidence, not scientific or rhetorical certification. Missing renderers or export failure produce an honest failure log and require `partial` when previews were mandatory.
 
 ## Result requirements
 
-Preserve exact `case_id` and every original contract field. Unless specified otherwise, provide `status`, `main_result`, `sources`, `artifacts`, `uncertainty`, `limitations`, `change_records`, and `rendering`. Include actual audience/time/count compliance and delivered narrative/Q&A paths in the appropriate contract fields. Final artifact paths must exist under `/app/output`; do not return `/app/work` paths as final artifacts.
+Preserve exact `case_id` and every original contract field. Unless specified otherwise, provide `status`, `main_result`, `sources`, `artifacts`, `uncertainty`, `limitations`, `change_records`, and `rendering`. Include actual audience/time/count compliance and delivered narrative/Q&A paths in the appropriate contract fields. Final artifact paths must exist under `/app/output`; do not return `/app/work` paths as final artifacts. `python scripts/contract_guard.py validate --case /input/case.json --result /app/output/result.json --output-root /app/output` is the optional supporting contract check: it parses common contract encodings (mapping, field list, JSON-Schema-like, embedded JSON string), preserves every original field and declared type, rejects duplicate/non-finite JSON, and checks artifact existence, containment, and declared SHA-256 hashes. A failure must not delete usable outputs; fix real contract gaps when possible, otherwise disclose and remain `partial`.
 
 Status rules:
 
@@ -90,4 +104,4 @@ Do not claim a baseline gain, score, successful font retention, embedded notes, 
 - Audit slide/layout/master/media relationships and editable objects.
 - Match PPTX/PDF/PNG counts; inspect every slide and record defects and intentional exceptions.
 - Confirm all contract fields, actual `case_id`, source/change/uncertainty records, and existing output paths.
-- Run synthetic success/failure tests and save actual results. Static validation never proves scientific or rhetorical quality.
+- During official case execution do not run the author unit-test suite; reserve the budget for the deck_engine → render → contract guard route. After maintenance, run synthetic success/failure tests and save actual results. Static validation never proves scientific or rhetorical quality.

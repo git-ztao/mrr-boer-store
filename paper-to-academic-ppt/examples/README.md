@@ -16,10 +16,12 @@ For a real native export, use a new empty version directory and discovered tools
 python scripts/render_workflow.py export --pptx /app/work/synthetic/presentation.pptx --output-dir /app/work/synthetic/rendered --report /app/work/synthetic/rendered/render.json
 ```
 
+If LibreOffice/soffice is unavailable, render the actual PPTX with the runtime's `office-renderer` (and `pdf-render-tool` for PDF→PNG), place the real PDF/PNG files in `/app/work/synthetic/rendered` (PNG names ending in slide numbers), and verify them with the `verify` command below. Use `--allow-missing-pdf` only when no PDF can be produced, and record that limitation.
+
 After actually viewing every PNG, write an inspection JSON with one record per slide containing `slide_number`, `status` (`pass`, `repaired`, or `issues`), `findings`, `observer`, `observation`, `inspected_at`, `pptx_sha256`, and `png_sha256` from the render report. Then run:
 
 ```bash
 python scripts/render_workflow.py verify --pptx /app/work/synthetic/presentation.pptx --pdf /app/work/synthetic/rendered/presentation.pdf --png-dir /app/work/synthetic/rendered/previews --inspection /app/work/inspection.json --require-inspection --report /app/work/synthetic/rendered/final-check.json
 ```
 
-Wrap real commands with `run_observer.py run --log ... --stage ... --context /app/work/synthetic/observation-context.json -- <command>` to record wall time, exit status, and artifact hashes. `summarize` calculates deltas only for matching context fingerprints and explicit observed metric files; it does not calculate official scores.
+Wrap real commands with `run_observer.py run --log ... --stage ... --context /app/work/synthetic/observation-context.json -- <command>` to record wall time, exit status, and artifact hashes. `summarize` calculates deltas only for matching context fingerprints and explicit observed metric files; it does not calculate official scores. Author tests are for maintenance only and are not required during official case execution.

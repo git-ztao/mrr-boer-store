@@ -7,7 +7,7 @@
 <g id="group-panel" data-x="30" data-y="45" data-width="580" data-height="220" data-evidence="S1:synthetic">
 <rect x="30" y="45" width="580" height="220" rx="8" fill="#f7f7f7" stroke="#555555"/>
 <text x="40" y="69" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="bold">
-<tspan x="40" dy="0">Syntheticprocess</tspan>
+<tspan x="40" dy="0">Synthetic process</tspan>
 </text>
 </g>
 </g>
@@ -15,20 +15,21 @@
 <g id="edge-ab" data-source="a" data-target="b" data-source-port="auto" data-target-port="auto" data-relation="directed" data-points="[[220.0,150.0],[420.0,150.0]]" data-evidence="S1:synthetic">
 <polyline points="220,150 420,150" fill="none" stroke="#222222" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <polygon data-endpoint="arrow" points="420,150 410,154 410,146" fill="#222222" stroke="none"/>
-<text x="320" y="140" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="14.4" fill="#222222" stroke="#ffffff" stroke-width="3" paint-order="stroke">synthetic relation</text>
+<rect x="258.528" y="127.616" width="122.944" height="16.128" fill="#ffffff" stroke="none"/>
+<text x="320" y="140" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="14.4" fill="#222222">synthetic relation</text>
 </g>
 </g>
 <g id="layer-nodes">
 <g id="node-a" data-x="70" data-y="115" data-width="150" data-height="70" data-evidence="S1:synthetic">
 <rect x="70" y="115" width="150" height="70" rx="10" fill="#ffffff" stroke="#222222" stroke-width="1.5"/>
 <text x="145" y="157.2" font-family="Arial, Helvetica, sans-serif" font-size="18" text-anchor="middle" fill="#111111" data-text-fit="estimated">
-<tspan x="145" dy="0">EntityA</tspan>
+<tspan x="145" dy="0">Entity A</tspan>
 </text>
 </g>
 <g id="node-b" data-x="420" data-y="115" data-width="150" data-height="70" data-evidence="S1:synthetic">
 <rect x="420" y="115" width="150" height="70" rx="10" fill="#ffffff" stroke="#222222" stroke-width="1.5"/>
 <text x="495" y="157.2" font-family="Arial, Helvetica, sans-serif" font-size="18" text-anchor="middle" fill="#111111" data-text-fit="estimated">
-<tspan x="495" dy="0">EntityB</tspan>
+<tspan x="495" dy="0">Entity B</tspan>
 </text>
 </g>
 </g>
@@ -37,10 +38,10 @@
 <line x1="22" y1="374.2" x2="58" y2="374.2" stroke="#222222" stroke-width="2"/>
 <polygon data-endpoint="arrow" points="58,374.2 48,378.2 48,370.2" fill="#222222" stroke="none"/>
 <text x="70" y="379.2" font-family="Arial, Helvetica, sans-serif" font-size="14.4" data-evidence="S1:synthetic">
-<tspan x="70" dy="0">Directedsyntheticrelation</tspan>
+<tspan x="70" dy="0">Directed synthetic relation</tspan>
 </text>
 <text x="20" y="402.3" font-family="Arial, Helvetica, sans-serif" font-size="13.5" fill="#444444">
-<tspan x="20" dy="0">Syntheticinterfaceillustration;notascientificclaimorformalcaseresult.</tspan>
+<tspan x="20" dy="0">Synthetic interface illustration; not a scientific claim or formal case result.</tspan>
 </text>
 </g>
 </svg>

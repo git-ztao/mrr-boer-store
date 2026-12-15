@@ -19,6 +19,7 @@ from typing import Any, Iterable
 STANDARD_LIST_FIELDS = ("sources", "uncertainty", "change_records")
 VALID_STATUSES = {"complete", "partial", "failed"}
 CONTRACT_META = {"description", "title", "type", "required", "additionalProperties", "$schema", "version"}
+JSON_TYPES = {"string", "object", "array", "number", "integer", "boolean", "null"}
 
 
 def _unique_json_object(pairs):
@@ -175,22 +176,61 @@ def _matches_type(value: Any, expected: str) -> bool:
     return True
 
 
+def _declared_choices(types: dict[str, Any], name: str) -> list[str] | None:
+    declared = types.get(name)
+    if isinstance(declared, str):
+        choices = [declared]
+    elif isinstance(declared, list):
+        choices = [item for item in declared if isinstance(item, str)]
+    else:
+        return None
+    choices = [choice for choice in choices if choice in JSON_TYPES]
+    return choices or None
+
+
+def _compatible(choices: list[str] | None, value: Any) -> bool:
+    return choices is None or any(_matches_type(value, choice) for choice in choices)
+
+
 def scaffold_result(case: dict[str, Any]) -> dict[str, Any]:
     fields = contract_field_names(case)
+    types = contract_field_types(case)
     result: dict[str, Any] = {name: None for name in fields}
     result["case_id"] = case_identifier(case)
-    result.setdefault("status", "partial")
-    result.setdefault("main_result", None)
-    result.setdefault("sources", [])
-    result.setdefault("artifacts", [])
-    result.setdefault("uncertainty", ["Run initialized; no case result has been produced yet."])
-    result.setdefault("limitations", ["Initialization only; inspect actual inputs and update this record."])
-    result.setdefault("change_records", [])
+    status_choices = _declared_choices(types, "status")
+    if result.get("status") is None and _compatible(status_choices, "partial"):
+        result["status"] = "partial"
+    for name in STANDARD_LIST_FIELDS:
+        if name not in result:
+            result[name] = []
+        elif result[name] is None and _compatible(_declared_choices(types, name), []):
+            result[name] = []
+    if "artifacts" not in result:
+        result["artifacts"] = []
+    elif result["artifacts"] is None and _compatible(_declared_choices(types, "artifacts"), []):
+        result["artifacts"] = []
+    limitation_choices = _declared_choices(types, "limitations")
+    default_limitations = ["Initialization only; inspect actual inputs and update this record."]
+    if "limitations" not in result or (result["limitations"] is None and _compatible(limitation_choices, default_limitations)):
+        result["limitations"] = default_limitations
+    if result.get("main_result") is None:
+        result.setdefault("main_result", None)
+    if "uncertainty" not in result:
+        result["uncertainty"] = ["Run initialized; no case result has been produced yet."]
+    elif result["uncertainty"] is None and _compatible(_declared_choices(types, "uncertainty"), []):
+        result["uncertainty"] = ["Run initialized; no case result has been produced yet."]
+    if "uncertainties" not in result:
+        result["uncertainties"] = ["Run initialized; no case result has been produced yet."]
+    elif result["uncertainties"] is None and _compatible(_declared_choices(types, "uncertainties"), []):
+        result["uncertainties"] = ["Run initialized; no case result has been produced yet."]
     return result
 
 
-def _artifact_paths(value: Any) -> Iterable[tuple[dict[str, Any], str]]:
-    if isinstance(value, dict):
+def _artifact_paths(value: Any, in_list: bool = False) -> Iterable[tuple[dict[str, Any] | None, str]]:
+    if isinstance(value, str) and value.strip():
+        if in_list or "/" in value or "\\" in value or "." in value:
+            yield None, value
+    elif isinstance(value, dict):
         path = value.get("path")
         if isinstance(path, str) and path:
             yield value, path
@@ -198,7 +238,7 @@ def _artifact_paths(value: Any) -> Iterable[tuple[dict[str, Any], str]]:
             yield from _artifact_paths(child)
     elif isinstance(value, list):
         for child in value:
-            yield from _artifact_paths(child)
+            yield from _artifact_paths(child, True)
 
 
 def _resolve_artifact(root: Path, raw_path: str) -> Path:
@@ -249,11 +289,21 @@ def validate_result(
     status = result.get("status")
     if status not in VALID_STATUSES:
         errors.append(f"status must be one of {sorted(VALID_STATUSES)}, got {status!r}.")
+    try:
+        types = contract_field_types(case)
+    except InputError:
+        types = {}
     for name in STANDARD_LIST_FIELDS:
-        if not isinstance(result.get(name), list):
-            errors.append(f"{name} must be an array; use an empty array when none exists.")
-    if "limitations" in result and not isinstance(result["limitations"], list):
-        errors.append("limitations must be an array when present.")
+        if name in result and result[name] is not None:
+            choices = _declared_choices(types, name)
+            if choices is not None and "array" not in choices and isinstance(result[name], (str, int, float, dict, bool)):
+                continue  # The original contract explicitly declares a non-array type.
+            if not isinstance(result[name], list):
+                errors.append(f"{name} must be an array; use an empty array when none exists.")
+    if "limitations" in result and result["limitations"] is not None:
+        choices = _declared_choices(types, "limitations")
+        if not (choices is not None and "array" not in choices) and not isinstance(result["limitations"], list):
+            errors.append("limitations must be an array when present.")
 
     if status == "complete":
         for name in fields:
@@ -279,7 +329,7 @@ def validate_result(
                 if not artifact.is_file():
                     errors.append(f"Artifact does not exist as a file: {raw_path}")
                     continue
-                expected_hash = record.get("sha256")
+                expected_hash = record.get("sha256") if isinstance(record, dict) else None
                 if expected_hash is not None:
                     if not isinstance(expected_hash, str) or len(expected_hash) != 64:
                         errors.append(f"Invalid sha256 metadata for artifact: {raw_path}")

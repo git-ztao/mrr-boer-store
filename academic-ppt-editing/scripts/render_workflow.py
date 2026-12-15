@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Export a real PPTX and verify matching PDF/PNG artifacts and inspections.
 
-Uses the Python standard library for package/image checks and actually installed
-LibreOffice plus pdftoppm for export. Page counting uses installed pdfinfo or pypdf.
+Uses the Python standard library for package/image checks. Export discovery
+prefers an actually installed LibreOffice/soffice plus pdftoppm, with a PyMuPDF
+rasterization fallback when pdftoppm is absent. Externally rendered PDF/PNG
+files (for example from a harness office-renderer or pdf-render-tool) can be
+verified with `verify`. Page counting tries pdfinfo, pypdf, then PyMuPDF.
 No command success is treated as visual approval.
 """
 from __future__ import annotations
@@ -89,6 +92,72 @@ def executable(explicit, names):
     raise RenderError(f"required executable not found; tried: {', '.join(names)}")
 
 
+def discover_renderer(explicit=None):
+    """Find LibreOffice on PATH or in common OS install locations."""
+    if explicit:
+        return executable(explicit, ())
+    found = shutil.which("soffice") or shutil.which("libreoffice")
+    if found:
+        return found
+    candidates = []
+    if os.name == "nt":
+        for variable in ("ProgramFiles", "ProgramFiles(x86)"):
+            base = os.environ.get(variable)
+            if base:
+                candidates.append(Path(base) / "LibreOffice" / "program" / "soffice.exe")
+    elif sys.platform == "darwin":
+        candidates.append(Path("/Applications/LibreOffice.app/Contents/MacOS/soffice"))
+    else:
+        candidates.extend([Path("/usr/bin/soffice"), Path("/usr/lib/libreoffice/program/soffice"),
+                           Path("/opt/libreoffice/program/soffice")])
+    for candidate in candidates:
+        if candidate.is_file():
+            return str(candidate)
+    raise RenderError("required executable not found; tried: soffice, libreoffice and common install paths")
+
+
+def resolve_rasterizer(explicit=None):
+    if explicit:
+        return executable(explicit, ())
+    return shutil.which("pdftoppm")
+
+
+def pymupdf_version(module):
+    try:
+        import importlib.metadata
+        return importlib.metadata.version("pymupdf")
+    except Exception:
+        return str(getattr(module, "VersionBind", None) or getattr(module, "__version__", "unknown"))
+
+
+def rasterize_with_pymupdf(pdf, previews, dpi=144):
+    """Rasterize a real PDF to slide-NN.png with an installed PyMuPDF."""
+    started = now()
+    start = __import__("time").perf_counter()
+    try:
+        import fitz
+    except ImportError as exc:
+        raise RenderError("pdftoppm is unavailable and PyMuPDF is not installed") from exc
+    previews = Path(previews)
+    previews.mkdir(parents=True, exist_ok=True)
+    try:
+        with fitz.open(str(pdf)) as document:
+            if getattr(document, "needs_pass", False):
+                raise RenderError("encrypted PDF cannot be rasterized without authorization")
+            count = int(document.page_count)
+            for number, page in enumerate(document, 1):
+                pixmap = page.get_pixmap(dpi=int(dpi))
+                pixmap.save(str(previews / f"slide-{number:02d}.png"))
+        return {"method": "pymupdf", "command": ["pymupdf", "rasterize", str(pdf), str(previews)],
+                "version": pymupdf_version(fitz), "dpi": int(dpi), "png_count": count,
+                "returncode": 0, "started_at": started, "finished_at": now(),
+                "elapsed_seconds": round(__import__("time").perf_counter() - start, 6)}
+    except RenderError:
+        raise
+    except Exception as exc:
+        raise RenderError(f"PyMuPDF rasterization failed: {exc}") from exc
+
+
 def run_logged(command, log_path, timeout):
     started = now()
     start = __import__("time").perf_counter()
@@ -145,12 +214,26 @@ def pdf_page_count(pdf, pdfinfo, workdir):
             raise RenderError("encrypted PDF page count requires an available authorized pdfinfo workflow")
         return len(reader.pages), {"method": "pypdf", "version": importlib.metadata.version("pypdf"),
                                   "returncode": 0, "elapsed_seconds": None}
-    except ImportError as exc:
-        raise RenderError("PDF page count requires installed pdfinfo or pypdf; neither is available") from exc
+    except ImportError:
+        pass
     except RenderError:
         raise
     except Exception as exc:
         raise RenderError(f"pypdf could not read actual PDF: {exc}") from exc
+    try:
+        import fitz
+    except ImportError as exc:
+        raise RenderError("PDF page count requires installed pdfinfo, pypdf, or PyMuPDF; none is available") from exc
+    try:
+        with fitz.open(str(pdf)) as document:
+            if getattr(document, "needs_pass", False):
+                raise RenderError("encrypted PDF page count requires authorization")
+            return int(document.page_count), {"method": "pymupdf", "version": pymupdf_version(fitz),
+                                              "returncode": 0, "elapsed_seconds": None}
+    except RenderError:
+        raise
+    except Exception as exc:
+        raise RenderError(f"PyMuPDF could not read actual PDF: {exc}") from exc
 
 
 def png_record(path):
@@ -255,18 +338,32 @@ def inspection_report(path, pptx_hash, pngs):
 
 def verify(args):
     pptx, pdf, png_dir = Path(args.pptx), Path(args.pdf), Path(args.png_dir)
-    errors, commands = [], []
+    errors, warnings, commands = [], [], []
+    allow_missing_pdf = bool(getattr(args, "allow_missing_pdf", False))
     count = slide_count(pptx)
     pptx_hash = digest(pptx)
+    pdf_status = "verified"
     if not pdf.is_file():
-        errors.append("PDF is missing or has an invalid signature")
-        pages = 0
+        if allow_missing_pdf:
+            warnings.append("PDF is missing; PNG-only verification explicitly allowed by --allow-missing-pdf.")
+            pdf_status = "missing_allowed"
+            pages = 0
+        else:
+            errors.append("PDF is missing or has an invalid signature")
+            pdf_status = "missing"
+            pages = 0
     else:
         with pdf.open("rb") as handle:
             signature = handle.read(5)
         if signature != b"%PDF-":
-            errors.append("PDF is missing or has an invalid signature")
-            pages = 0
+            if allow_missing_pdf:
+                warnings.append("PDF has an invalid signature; PNG-only verification explicitly allowed by --allow-missing-pdf.")
+                pdf_status = "invalid_allowed"
+                pages = 0
+            else:
+                errors.append("PDF is missing or has an invalid signature")
+                pdf_status = "invalid"
+                pages = 0
         else:
             pages, info = pdf_page_count(pdf, args.pdfinfo, Path(args.report).parent)
             commands.append(info)
@@ -305,7 +402,8 @@ def verify(args):
                "inspection_error_count": len(inspection_errors)}
     return {"schema_version": "1.0", "observed_at": now(),
             "pptx": artifact_record(pptx), "pdf": artifact_record(pdf) if pdf.is_file() else None,
-            "pngs": pngs, "commands": commands,
+            "pdf_status": pdf_status,
+            "pngs": pngs, "commands": commands, "warnings": warnings,
             "inspection_file": str(args.inspection) if args.inspection else None,
             "visual_inspection": "recorded" if inspections and not inspection_errors else "uninspected_or_invalid",
             "metrics": metrics, "errors": errors, "ok": not errors,
@@ -323,16 +421,22 @@ def export(args):
     previews = output / "previews"
     if pdf.exists() or (previews.exists() and any(previews.glob("*.png"))):
         raise RenderError("refusing to mix with stale PDF/PNG; use a new versioned output directory")
-    renderer = executable(args.renderer, ("soffice", "libreoffice"))
-    rasterizer = executable(args.rasterizer, ("pdftoppm",))
+    renderer = discover_renderer(args.renderer)
+    rasterizer = resolve_rasterizer(args.rasterizer)
+    if not rasterizer:
+        try:
+            import fitz  # noqa: F401
+        except ImportError as exc:
+            raise RenderError("required executable not found; tried: pdftoppm; and PyMuPDF is not installed") from exc
     version_log = output / "renderer-version.txt"
     version = run_logged([renderer, "--version"], version_log, 30)
     report["commands"].append(version)
     report["renderer"] = {"executable": renderer, "version_log": str(version_log)}
-    rasterizer_version_log = output / "rasterizer-version.txt"
-    rasterizer_version = run_logged([rasterizer, "-v"], rasterizer_version_log, 30)
-    report["commands"].append(rasterizer_version)
-    report["rasterizer"] = {"executable": rasterizer, "version_log": str(rasterizer_version_log)}
+    if rasterizer:
+        rasterizer_version_log = output / "rasterizer-version.txt"
+        rasterizer_version = run_logged([rasterizer, "-v"], rasterizer_version_log, 30)
+        report["commands"].append(rasterizer_version)
+        report["rasterizer"] = {"executable": rasterizer, "version_log": str(rasterizer_version_log)}
     convert = run_logged([renderer, "--headless", "--convert-to", "pdf", "--outdir",
                           str(output), str(Path(args.pptx).resolve())],
                          output / "renderer-export.txt", args.timeout)
@@ -343,15 +447,26 @@ def export(args):
     pages, info = pdf_page_count(pdf, args.pdfinfo, output)
     report["commands"].append(info)
     previews.mkdir(parents=True, exist_ok=True)
-    raster = run_logged([rasterizer, "-png", "-r", str(args.dpi), str(pdf),
-                         str(previews / "slide")], output / "rasterizer.txt", args.timeout)
+    if rasterizer:
+        raster = run_logged([rasterizer, "-png", "-r", str(args.dpi), str(pdf),
+                             str(previews / "slide")], output / "rasterizer.txt", args.timeout)
+    else:
+        try:
+            raster = rasterize_with_pymupdf(pdf, previews, args.dpi)
+            report["rasterizer"] = {"method": "pymupdf", "version": raster["version"]}
+            (output / "rasterizer.txt").write_text(
+                f"PyMuPDF {raster['version']} rasterized {raster['png_count']} pages at {args.dpi} dpi\n",
+                encoding="utf-8")
+        except RenderError as exc:
+            raise RenderError(f"PDF rasterization failed: {exc}") from exc
     report["commands"].append(raster)
     write_json(report_path, report)
     if raster.get("returncode") != 0:
         raise RenderError(f"PDF rasterization failed; see {output / 'rasterizer.txt'}")
     verify_args = argparse.Namespace(pptx=args.pptx, pdf=pdf, png_dir=previews,
                                      report=report_path, pdfinfo=args.pdfinfo,
-                                     inspection=None, require_inspection=False)
+                                     inspection=None, require_inspection=False,
+                                     allow_missing_pdf=False)
     checked = verify(verify_args)
     prior_commands = report["commands"]
     report.update(checked)
@@ -382,6 +497,8 @@ def parser():
     verify_parser.add_argument("--pdfinfo")
     verify_parser.add_argument("--inspection")
     verify_parser.add_argument("--require-inspection", action="store_true")
+    verify_parser.add_argument("--allow-missing-pdf", action="store_true",
+                               help="Verify PPTX/PNG inspection even when no PDF could be produced; records a warning.")
     return root
 
 

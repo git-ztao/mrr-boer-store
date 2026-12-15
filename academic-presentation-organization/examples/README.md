@@ -8,6 +8,7 @@ From the installed Skill root, prepare runtime inputs without changing the packa
 mkdir -p /app/work/example /app/output
 cp examples/narrative_plan.json examples/qa_map.json /app/work/example/
 python -c "import base64,pathlib; pathlib.Path('/app/work/example/synthetic-image.png').write_bytes(base64.b64decode(pathlib.Path('examples/synthetic-image.png.b64').read_text()))"
+python scripts/contract_guard.py scaffold --case /input/case.json --result /app/output/result.json
 python scripts/specialized_check.py /app/work/example/narrative_plan.json --slides 2 --seconds 120 --qa /app/work/example/qa_map.json
 python scripts/deck_engine.py build --plan /app/work/example/narrative_plan.json --output /app/output/presentation.pptx --change-log /app/output/deck-build.json --audit /app/output/pptx-audit.json --require-notes
 python scripts/pptx_audit.py /app/output/presentation.pptx --json /app/output/final-pptx-audit.json --require-notes --strict-geometry
@@ -27,4 +28,10 @@ Inspect every generated PNG. In the inspection JSON, record the actual reviewer,
 python scripts/render_audit.py check --log /app/output/render-log.json --inspection /app/work/inspection.json
 ```
 
-If LibreOffice or `pdftoppm` is unavailable, the renderer writes an honest failure log; retain the PPTX/plan and mark the case partial rather than simulating previews or inspection. Complete the original `result.json` with `contract_guard.py` and actual artifact hashes.
+If LibreOffice or `pdftoppm` is unavailable, the renderer writes an honest failure log; retain the PPTX/plan and mark the case partial rather than simulating previews or inspection. Complete the original `result.json` with `contract_guard.py` and actual artifact hashes, then optionally validate:
+
+```bash
+python scripts/contract_guard.py validate --case /input/case.json --result /app/output/result.json --output-root /app/output
+```
+
+Author unit tests (`python -m unittest discover -s tests -v`) are maintenance checks only and are not required during official case execution; optional checks never block delivery of a usable deck.

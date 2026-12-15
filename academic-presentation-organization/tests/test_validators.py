@@ -4,8 +4,10 @@
 from __future__ import annotations
 
 import base64
+import contextlib
 import hashlib
 import importlib.util
+import io
 import json
 import os
 import sys
@@ -145,6 +147,34 @@ def temporary_file(suffix: str):
         path.unlink(missing_ok=True)
 
 
+def make_deck_plan(directory: Path) -> Path:
+    from pptx import Presentation
+    template = directory / "template.pptx"
+    Presentation().save(template)
+    image = directory / "synthetic-image.png"
+    encoded = (ROOT / "examples" / "synthetic-image.png.b64").read_text(encoding="utf-8")
+    image.write_bytes(base64.b64decode(encoded))
+    plan = fixture_json("specialized.success.json")
+    plan.update({"template": str(template), "default_layout": "Two Content", "min_font_pt": 14,
+                 "on_overflow": "fail"})
+    for page in plan["pages"]:
+        page["body_placeholder"] = "body:1"
+        page["visible_support"] = ["Synthetic visible support"]
+        page["title_fit"] = {"max_pt": 28, "min_pt": 18, "on_overflow": "fail"}
+        page["body_fit"] = {"max_pt": 20, "min_pt": 14, "on_overflow": "fail"}
+    plan["pages"][0]["images"] = [{"path": str(image), "box_inches": [5.3, 1.7, 4.2, 4.4],
+                                    "name": "Synthetic source image", "fit": "contain"}]
+    path = directory / "narrative.json"
+    path.write_text(json.dumps(plan), encoding="utf-8")
+    return path
+
+
+def build_deck(plan: Path, output: Path, stem: str = "deck") -> int:
+    return deck_engine.main(["build", "--plan", str(plan), "--output", str(output),
+                             "--change-log", str(output.parent / f"{stem}-changes.json"),
+                             "--audit", str(output.parent / f"{stem}-audit.json"), "--require-notes"])
+
+
 class ContractTests(unittest.TestCase):
     def test_success_and_failure_fixtures(self) -> None:
         case = fixture_json("case.json")
@@ -168,6 +198,51 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(result["status"], "partial")
         self.assertIn("main_result", result)
         self.assertIn("evidence", result)
+
+    def test_declared_type_and_strict_json_are_enforced(self) -> None:
+        case = fixture_json("case.json")
+        result = fixture_json("result.success.json")
+        result["evidence"] = "not-an-array"
+        with temporary_file(".txt") as artifact:
+            root = artifact.parent
+            artifact.write_text("synthetic", encoding="utf-8")
+            report = contract_guard.validate_result(case, result, root)
+        self.assertFalse(report["ok"])
+        self.assertTrue(any("does not match declared type" in error for error in report["errors"]))
+        aliased = dict(fixture_json("result.success.json"))
+        aliased["uncertainties"] = aliased.pop("uncertainty")
+        aliased["changes"] = aliased.pop("change_records")
+        with temporary_file(".txt") as artifact:
+            root = artifact.parent
+            artifact.write_text("synthetic", encoding="utf-8")
+            aliased["artifacts"] = [{"path": artifact.name,
+                                     "sha256": hashlib.sha256(artifact.read_bytes()).hexdigest()}]
+            self.assertTrue(contract_guard.validate_result(case, aliased, root)["ok"])
+        with temporary_file(".json") as bad_json:
+            bad_json.write_text('{"case_id": NaN, "case_id": "duplicate"}', encoding="utf-8")
+            with self.assertRaises(contract_guard.InputError):
+                contract_guard.load_json(bad_json)
+
+    def test_scaffold_fill_and_validate_with_current_artifact(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            case_path = root / "case.json"
+            case_path.write_text(json.dumps(fixture_json("case.json")), encoding="utf-8")
+            result_path = root / "result.json"
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(contract_guard.main(["scaffold", "--case", str(case_path), "--result", str(result_path)]), 0)
+                self.assertEqual(contract_guard.main(["scaffold", "--case", str(case_path), "--result", str(result_path)]), 2)
+            result = json.loads(result_path.read_text(encoding="utf-8"))
+            self.assertEqual(result["status"], "partial")
+            artifact = root / "artifact.txt"
+            artifact.write_text("synthetic artifact", encoding="utf-8")
+            result.update({"status": "complete", "main_result": {"summary": "synthetic"},
+                           "evidence": [], "sources": [{"source_id": "S1", "path": "synthetic.txt"}],
+                           "artifacts": [{"path": artifact.name, "sha256": hashlib.sha256(artifact.read_bytes()).hexdigest()}]})
+            result_path.write_text(json.dumps(result), encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(contract_guard.main(["validate", "--case", str(case_path), "--result", str(result_path),
+                                                      "--output-root", str(root)]), 0)
 
 
 class SpecializedTests(unittest.TestCase):
@@ -225,30 +300,10 @@ class PptxAuditTests(unittest.TestCase):
 
 class DeckEngineTests(unittest.TestCase):
     def make_plan(self, directory: Path) -> Path:
-        from pptx import Presentation
-        template = directory / "template.pptx"
-        Presentation().save(template)
-        image = directory / "synthetic-image.png"
-        encoded = (ROOT / "examples" / "synthetic-image.png.b64").read_text(encoding="utf-8")
-        image.write_bytes(base64.b64decode(encoded))
-        plan = fixture_json("specialized.success.json")
-        plan.update({"template": str(template), "default_layout": "Two Content", "min_font_pt": 14,
-                     "on_overflow": "fail"})
-        for page in plan["pages"]:
-            page["body_placeholder"] = "body:1"
-            page["visible_support"] = ["Synthetic visible support"]
-            page["title_fit"] = {"max_pt": 28, "min_pt": 18, "on_overflow": "fail"}
-            page["body_fit"] = {"max_pt": 20, "min_pt": 14, "on_overflow": "fail"}
-        plan["pages"][0]["images"] = [{"path": str(image), "box_inches": [5.3, 1.7, 4.2, 4.4],
-                                        "name": "Synthetic source image", "fit": "contain"}]
-        path = directory / "narrative.json"
-        path.write_text(json.dumps(plan), encoding="utf-8")
-        return path
+        return make_deck_plan(directory)
 
     def build(self, plan: Path, output: Path, stem="deck"):
-        return deck_engine.main(["build", "--plan", str(plan), "--output", str(output),
-                                 "--change-log", str(output.parent / f"{stem}-changes.json"),
-                                 "--audit", str(output.parent / f"{stem}-audit.json"), "--require-notes"])
+        return build_deck(plan, output, stem)
 
     def test_narrative_to_editable_pPTX_is_deterministic(self):
         with tempfile.TemporaryDirectory() as raw:
@@ -308,6 +363,96 @@ class DeckEngineTests(unittest.TestCase):
             self.assertGreater(record["preservation"]["unchanged_common_part_count"], 0)
             self.assertEqual(Presentation(output).slides[0].shapes.title.text, "Synthetic edited claim")
 
+    def test_adapt_to_actual_template_preserves_notes_and_media_and_changes_layout(self):
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            plan = self.make_plan(root)
+            source = root / "source.pptx"
+            self.assertEqual(self.build(plan, source, "source"), 0)
+            from pptx import Presentation
+            from pptx.util import Inches
+            target = root / "target-template.pptx"
+            template = Presentation()
+            template.slide_width = Inches(10)
+            template.slide_height = Inches(7.5)
+            template.save(target)
+            adapt_plan = root / "adapt-plan.json"
+            adapt_plan.write_text(json.dumps({
+                "default_layout": "Title and Content",
+                "resize_geometry": True,
+                "slides": [{"slide": 1, "reason": "synthetic template adaptation"}, {"slide": 2}]
+            }), encoding="utf-8")
+            output = root / "adapted.pptx"
+            code = deck_engine.main([
+                "adapt", "--source", str(source), "--template", str(target), "--plan", str(adapt_plan),
+                "--output", str(output), "--change-log", str(root / "adapt.json"),
+                "--audit", str(root / "adapt-audit.json"), "--template-map", str(root / "template-map.json"),
+                "--deviations", str(root / "deviations.json"), "--require-notes"
+            ])
+            self.assertEqual(code, 0)
+            report = pptx_audit.audit_pptx(output, require_notes=True)
+            self.assertTrue(report["ok"], report)
+            self.assertEqual(report["slide_count"], 2)
+            self.assertEqual(report["parts"]["media"], ["ppt/media/image1.png"])
+            adapted = Presentation(output)
+            self.assertEqual(adapted.slides[0].slide_layout.name, "Title and Content")
+            self.assertIn("Evidence:", adapted.slides[0].notes_slide.notes_text_frame.text)
+            record = json.loads((root / "adapt.json").read_text(encoding="utf-8"))
+            self.assertEqual(record["operation"], "adapt")
+            self.assertGreater(record["preservation"]["unchanged_common_part_count"], 0)
+            template_map = json.loads((root / "template-map.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(template_map["slides"]), 2)
+
+    def test_build_scaffold_contract_and_final_validate_end_to_end(self):
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            output_dir = root / "output"
+            output_dir.mkdir()
+            case = {"case_id": "synthetic-e2e-presentation",
+                    "output_contract": {"fields": {
+                        "main_result": {"type": "object"},
+                        "presentation": {"type": "string"},
+                        "evidence": {"type": "array"}
+                    }}}
+            case_path = root / "case.json"
+            case_path.write_text(json.dumps(case), encoding="utf-8")
+            result_path = output_dir / "result.json"
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(contract_guard.main(["scaffold", "--case", str(case_path), "--result", str(result_path)]), 0)
+            scaffold = json.loads(result_path.read_text(encoding="utf-8"))
+            self.assertEqual(scaffold["status"], "partial")
+            self.assertTrue({"case_id", "main_result", "presentation", "evidence"} <= set(scaffold))
+            plan = make_deck_plan(root)
+            deck = output_dir / "presentation.pptx"
+            self.assertEqual(build_deck(plan, deck), 0)
+            report = pptx_audit.audit_pptx(deck, require_notes=True, strict_geometry=True)
+            self.assertTrue(report["ok"], report)
+            self.assertEqual(report["slide_count"], 2)
+            proof = output_dir / "deck-audit.json"
+            self.assertTrue(proof.is_file())
+            result = scaffold
+            result.update({
+                "status": "complete",
+                "main_result": {"deck": "presentation.pptx", "slide_count": 2},
+                "presentation": "presentation.pptx",
+                "evidence": [{"source_id": "S1", "locator": "synthetic fixture"}],
+                "sources": [{"source_id": "S1", "path": "synthetic-input"}],
+                "artifacts": [{"path": "presentation.pptx", "sha256": hashlib.sha256(deck.read_bytes()).hexdigest()},
+                              {"path": "deck-audit.json", "sha256": hashlib.sha256(proof.read_bytes()).hexdigest()}],
+                "uncertainty": [],
+                "limitations": ["Synthetic end-to-end test only; no real renderer was available."],
+                "change_records": [{"change": "synthetic build"}],
+            })
+            result_path.write_text(json.dumps(result), encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(contract_guard.main(["validate", "--case", str(case_path), "--result", str(result_path),
+                                                      "--output-root", str(output_dir)]), 0)
+            result["artifacts"][0]["sha256"] = "0" * 64
+            result_path.write_text(json.dumps(result), encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(contract_guard.main(["validate", "--case", str(case_path), "--result", str(result_path),
+                                                      "--output-root", str(output_dir)]), 1)
+
 
 class RenderAuditTests(unittest.TestCase):
     def test_current_render_and_inspection_success_then_stale_failure(self):
@@ -331,6 +476,11 @@ class RenderAuditTests(unittest.TestCase):
             inspection.write_text(json.dumps({"slides": [{"slide_number": 1, "status": "reviewed", "reviewer": "synthetic-test",
                                                            "source_png_sha256": records[1]["sha256"], "defects": []}]}), encoding="utf-8")
             self.assertTrue(render_audit.check_current(log_path, inspection)["ok"])
+            inspection.write_text(json.dumps({"slides": [{"slide_number": 1, "status": "not_reviewed", "reviewer": "",
+                                                           "source_png_sha256": records[1]["sha256"], "defects": []}]}), encoding="utf-8")
+            unreviewed = render_audit.check_current(log_path, inspection)
+            self.assertFalse(unreviewed["ok"])
+            self.assertTrue(any("lacks attributed reviewed inspection" in error for error in unreviewed["errors"]))
             source.write_bytes(b"changed")
             self.assertFalse(render_audit.check_current(log_path, inspection)["ok"])
 

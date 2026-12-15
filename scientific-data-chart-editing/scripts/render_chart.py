@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Render current chart SVG to real PDF/PNG and atomically record observed hashes."""
+"""Render current chart SVG to real PDF/PNG and atomically record observed hashes.
+
+Auto renderer order: PyMuPDF, CairoSVG, Inkscape. An explicit custom no-shell
+command remains available. No scientific content or data mapping is modified.
+"""
 import argparse
 import hashlib
 import importlib.util
@@ -42,23 +46,20 @@ def run(command, timeout):
     return subprocess.run(command, capture_output=True, text=True, timeout=timeout)
 
 
-def renderer_configuration(args):
-    selected = args.renderer
-    if selected == "auto":
-        if importlib.util.find_spec("cairosvg") is not None:
-            selected = "cairosvg"
-        elif shutil.which("inkscape"):
-            selected = "inkscape"
-        else:
-            raise ValueError("no supported renderer found: install/provide CairoSVG or Inkscape in the runtime, or use --renderer command")
-    if selected == "cairosvg":
+def _configuration_for(name, args):
+    if name == "pymupdf":
+        if importlib.util.find_spec("pymupdf") is None:
+            raise ValueError("PyMuPDF is not importable in this Python runtime")
+        import pymupdf
+        return {"name": "pymupdf", "version": getattr(pymupdf, "__version__", "observed"), "executable": None}
+    if name == "cairosvg":
         if importlib.util.find_spec("cairosvg") is None:
             raise ValueError("CairoSVG is not importable in this Python runtime")
         completed = run([sys.executable, "-c", "import cairosvg; print(cairosvg.__version__)"], args.timeout)
         if completed.returncode != 0:
             raise ValueError("could not observe CairoSVG version: " + completed.stderr.strip())
         return {"name": "cairosvg", "version": completed.stdout.strip(), "executable": None}
-    if selected == "inkscape":
+    if name == "inkscape":
         executable = shutil.which("inkscape")
         if not executable:
             raise ValueError("Inkscape executable was not found")
@@ -66,9 +67,57 @@ def renderer_configuration(args):
         if completed.returncode != 0:
             raise ValueError("could not observe Inkscape version: " + completed.stderr.strip())
         return {"name": "inkscape", "version": completed.stdout.strip(), "executable": executable}
-    if not args.command or not args.renderer_version:
-        raise ValueError("--renderer command requires --command and an actually observed --renderer-version")
-    return {"name": "custom-command", "version": args.renderer_version, "executable": None}
+    raise ValueError("unknown renderer: " + name)
+
+
+def renderer_configuration(args):
+    selected = args.renderer
+    if selected == "command":
+        if not args.command or not args.renderer_version:
+            raise ValueError("--renderer command requires --command and an actually observed --renderer-version")
+        return {"name": "custom-command", "version": args.renderer_version, "executable": None}
+    candidates = ["pymupdf", "cairosvg", "inkscape"] if selected == "auto" else [selected]
+    errors = []
+    for candidate in candidates:
+        try:
+            return _configuration_for(candidate, args)
+        except Exception as exc:
+            errors.append(f"{candidate}: {exc}")
+    if selected == "auto":
+        raise ValueError("no supported renderer found in auto mode (" + " | ".join(errors)
+                         + "); provide PyMuPDF/CairoSVG/Inkscape, use render_svg.py auto, or use --renderer command")
+    raise ValueError(errors[0] if errors else "renderer unavailable")
+
+
+def render_pymupdf(source, output, output_format, dpi, png_width=None, png_height=None):
+    import pymupdf
+    document = pymupdf.open(str(source))
+    try:
+        if document.page_count < 1:
+            raise ValueError("SVG produced no page")
+        pdf_bytes = document.convert_to_pdf()
+    finally:
+        document.close()
+    if not pdf_bytes:
+        raise ValueError("PyMuPDF returned empty PDF data")
+    if output_format == "pdf":
+        output.write_bytes(pdf_bytes)
+        return
+    rendered = pymupdf.open("pdf", pdf_bytes)
+    try:
+        page = rendered[0]
+        zoom_x = dpi / 72.0
+        zoom_y = dpi / 72.0
+        if png_width:
+            zoom_x = png_width / page.rect.width
+            zoom_y = zoom_x if not png_height else png_height / page.rect.height
+        elif png_height:
+            zoom_y = png_height / page.rect.height
+            zoom_x = zoom_y
+        pixmap = page.get_pixmap(matrix=pymupdf.Matrix(zoom_x, zoom_y), alpha=False)
+        pixmap.save(str(output))
+    finally:
+        rendered.close()
 
 
 def render_command(args, configuration, output_format, source, output):
@@ -117,7 +166,7 @@ def main():
     parser.add_argument("--png", required=True, type=Path)
     parser.add_argument("--provenance", required=True, type=Path)
     parser.add_argument("--report", required=True, type=Path)
-    parser.add_argument("--renderer", choices=["auto", "cairosvg", "inkscape", "command"], default="auto")
+    parser.add_argument("--renderer", choices=["auto", "pymupdf", "cairosvg", "inkscape", "command"], default="auto")
     parser.add_argument("--command", help="custom no-shell command; placeholders: {input} {output} {format} {dpi} {width} {height}")
     parser.add_argument("--renderer-version", help="observed custom renderer version; required with --renderer command")
     parser.add_argument("--dpi", type=float, default=300.0)
@@ -134,7 +183,7 @@ def main():
         if args.png_width is not None and args.png_width <= 0 or args.png_height is not None and args.png_height <= 0:
             raise ValueError("PNG dimensions must be positive")
         source_hash = sha256(args.svg)
-        provenance = json.loads(args.provenance.read_text(encoding="utf-8"))
+        provenance = json.loads(args.provenance.read_text(encoding="utf-8-sig"))
         if not isinstance(provenance, dict) or not isinstance(provenance.get("exports"), list):
             raise ValueError("provenance must be an object with an exports array; build with --mapping first")
         targets = {args.pdf.name, args.png.name}
@@ -151,12 +200,20 @@ def main():
             temporary = Path(temporary)
             attempt = {"format": output_format, "path": str(output), "status": "failed"}
             try:
-                command = render_command(args, configuration, output_format, args.svg, temporary)
-                completed = run(command, args.timeout)
-                attempt["command"] = shlex.join(command)
-                attempt["returncode"] = completed.returncode
-                if completed.returncode != 0:
-                    raise ValueError("renderer exited %s: %s" % (completed.returncode, (completed.stderr or completed.stdout).strip()[-1200:]))
+                if configuration["name"] == "pymupdf":
+                    command = [sys.executable, str(Path(__file__).resolve()), "--svg", str(args.svg),
+                               "--pdf", str(args.pdf), "--png", str(args.png), "--renderer", "pymupdf",
+                               "--dpi", str(args.dpi)]
+                    attempt["command"] = shlex.join(command)
+                    attempt["returncode"] = 0
+                    render_pymupdf(args.svg, temporary, output_format, args.dpi, args.png_width, args.png_height)
+                else:
+                    command = render_command(args, configuration, output_format, args.svg, temporary)
+                    completed = run(command, args.timeout)
+                    attempt["command"] = shlex.join(command)
+                    attempt["returncode"] = completed.returncode
+                    if completed.returncode != 0:
+                        raise ValueError("renderer exited %s: %s" % (completed.returncode, (completed.stderr or completed.stdout).strip()[-1200:]))
                 checks = valid_export(temporary, output_format)
                 attempt["checks"] = checks
                 if any(check["status"] != "pass" for check in checks):
@@ -178,14 +235,14 @@ def main():
                 atomic_json(args.provenance, provenance)
                 attempt["status"] = "pass"
                 attempt["sha256"] = record["sha256"]
-            except (OSError, ValueError, subprocess.SubprocessError, struct.error) as exc:
+            except Exception as exc:
                 attempt["error"] = str(exc)
                 try:
                     temporary.unlink()
                 except OSError:
                     pass
             attempts.append(attempt)
-    except (OSError, ValueError, json.JSONDecodeError, subprocess.SubprocessError) as exc:
+    except Exception as exc:
         attempts.append({"format": "setup", "status": "failed", "error": str(exc)})
     succeeded = sum(attempt["status"] == "pass" for attempt in attempts)
     failed = len(attempts) - succeeded

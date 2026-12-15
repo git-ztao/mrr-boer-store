@@ -235,15 +235,22 @@ def route_body(initial, figures):
     return tuple(box)
 
 
-def protected_shapes(slide, exclude):
+def protected_shapes(slide, exclude, slide_width_in=0.0, slide_height_in=0.0):
     result = []
     excluded_elements = {id(shape._element) for shape in exclude}
+    slide_area = slide_width_in * slide_height_in
     for shape in slide.shapes:
         if id(shape._element) in excluded_elements:
             continue
         if shape.has_text_frame and not shape.text.strip() and shape.is_placeholder:
             continue
-        result.append((shape.name, rect(shape.left, shape.top, shape.width, shape.height)))
+        box = rect(shape.left, shape.top, shape.width, shape.height)
+        # Full-bleed decorative backgrounds / image-only slide canvases are not
+        # content obstacles: layering editable text over them is intended.
+        if slide_area > 0 and not (shape.has_text_frame and shape.text.strip()):
+            if box[2] * box[3] >= 0.80 * slide_area:
+                continue
+        result.append((shape.name, box))
     return result
 
 
@@ -266,6 +273,8 @@ def build(args):
     prs = Presentation(str(source)) if source else Presentation()
     adaptation = bool(args.starting_deck)
     layout_records = []
+    template_removal = None
+    slide_width_in, slide_height_in = prs.slide_width / EMU_PER_INCH, prs.slide_height / EMU_PER_INCH
     if adaptation:
         if len(prs.slides) != spec["slide_count"]:
             raise ValueError(f"starting deck has {len(prs.slides)} slides but fixed spec requires {spec['slide_count']}; no silent deletion/addition")
@@ -276,7 +285,18 @@ def build(args):
         work = [(slide_spec, prs.slides[slide_spec["source_slide"] - 1]) for slide_spec in spec["slides"]]
     else:
         if len(prs.slides):
-            raise ValueError("template contains slides; refusing to retain/discard them silently. Use --starting-deck only for a true adaptation task")
+            if not getattr(args, "remove_template_slides", False):
+                raise ValueError("template contains slides; refusing to retain/discard them silently. "
+                                 "Use --starting-deck only for a true adaptation task, or pass "
+                                 "--remove-template-slides with --template-slide-reason after inspecting samples")
+            reason = str(getattr(args, "template_slide_reason", None) or "").strip()
+            if not reason:
+                raise ValueError("--remove-template-slides requires a nonempty --template-slide-reason")
+            removed = len(prs.slides)
+            for slide_id in list(prs.slides._sldIdLst):
+                prs.part.drop_rel(slide_id.rId)
+                prs.slides._sldIdLst.remove(slide_id)
+            template_removal = {"removed_template_slides": removed, "reason": reason}
         work = []
         for slide_spec in spec["slides"]:
             layout = select_layout(prs, slide_spec["layout"])
@@ -320,7 +340,7 @@ def build(args):
             _inside_canvas(requested, prs, f'figure {figure["id"]}')
             caption_box = caption_boxes[figure["id"]]
             region = (requested[0], requested[1], requested[2], max(requested[3], caption_box[1] + caption_box[3] - requested[1]))
-            collisions = [name for name, other in protected_shapes(slide, (title, shape)) if overlaps(region, other)]
+            collisions = [name for name, other in protected_shapes(slide, (title, shape), slide_width_in, slide_height_in) if overlaps(region, other)]
             if collisions:
                 raise ValueError(f'figure {figure["id"]} overlaps slide objects {collisions}; adjust figure/body geometry')
             try:
@@ -360,7 +380,7 @@ def build(args):
         _inside_canvas(citation_box, prs, f'citations for {slide_spec["id"]}')
         if overlaps(citation_box, body_box):
             raise ValueError(f"citation box for {slide_spec['id']} overlaps the body; set citation_box/body_box")
-        collisions = [name for name, other in protected_shapes(slide, (title, shape)) if overlaps(citation_box, other)]
+        collisions = [name for name, other in protected_shapes(slide, (title, shape), slide_width_in, slide_height_in) if overlaps(citation_box, other)]
         if collisions:
             raise ValueError(f"citation box for {slide_spec['id']} overlaps existing/new objects {collisions}; set citation_box")
         citation = slide.shapes.add_textbox(*(Inches(value) for value in citation_box))
@@ -387,6 +407,7 @@ def build(args):
               "python_pptx_version": importlib.metadata.version("python-pptx"),
               "source_mode": "starting_deck" if adaptation else "template" if args.template else "default",
               "source_sha256": sha256(source) if source else None,
+              "template_slides_removed": template_removal,
               "output_sha256": sha256(args.output), "slides": layout_records, "warnings": warnings,
               "rendered": False, "scientific_correctness": "not_certified_by_builder",
               "visual_quality": "requires_actual_renderer_and_inspection"}
@@ -403,6 +424,9 @@ def main(argv=None):
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--template", type=Path)
     source.add_argument("--starting-deck", type=Path)
+    parser.add_argument("--remove-template-slides", action="store_true",
+                        help="Explicitly drop inspected template sample slides before building a new deck.")
+    parser.add_argument("--template-slide-reason", help="Required reason when removing template sample slides.")
     parser.add_argument("--evidence", type=Path)
     parser.add_argument("--build-report", type=Path)
     args = parser.parse_args(argv)

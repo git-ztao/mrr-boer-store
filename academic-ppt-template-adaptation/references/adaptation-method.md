@@ -82,8 +82,8 @@ Separate:
 
 ## 7. Render comparison and release
 
-Render source, target examples, and output when available. Use the same renderer/settings for meaningful comparisons and record observed versions/commands. Compare PDF/PNG page count with PPTX slides. Inspect a whole-deck contact sheet and each slide at readable scale.
+Render source, target examples, and output when available. Use the same renderer/settings for meaningful comparisons and record observed versions/commands. When LibreOffice is unavailable, render the actual PPTX/PDF with the runtime's `office-renderer`/`pdf-render-tool` fallback and verify with `render_workflow.py verify`; optional audits never block a valid deliverable. Compare PDF/PNG page count with PPTX slides. Inspect a whole-deck contact sheet and each slide at readable scale. Image-only slides preserve their original picture; overlay native text only with explicit logging and disclose non-editable internal content.
 
 Package hash differences are diagnostic, not a visual equivalence score. Theme part reuse should be demonstrated by actual part hashes/relationships where expected; intentional changes need logs. Output opens successfully, page counts match, and no static bounds errors still do not prove scientific or visual correctness.
 
-Release only the selected snapshot. Save final package/media/theme/layout inventories, all per-page inspections, remaining uncertainties, and final file hashes. Re-render after every subsequent change; never attach previews from an earlier version.
+Release only the selected snapshot. Save final package/media/theme/layout inventories, all per-page inspections, remaining uncertainties, and final file hashes. Re-render after every subsequent change; never attach previews from an earlier version. Author unit tests are maintenance-only and not required during official case execution.

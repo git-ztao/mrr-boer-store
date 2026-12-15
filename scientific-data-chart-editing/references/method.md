@@ -2,6 +2,10 @@
 
 This method implements the contest workorder `source_value_chart`. Its central invariant is that every admitted data record can be traced to an actual physical row and field and every such record has exactly one reconciled mark. Scientific judgment remains native/LLM review; export validity alone is not scientific correctness.
 
+## Runtime quick path
+
+Official cases run with 64 requests, 900 seconds, and 16384 tokens/response. Use `scripts/contract_guard.py scaffold` to create an honest `partial` `result.json` shell from the actual `output_contract` as soon as the case is read (it refuses to overwrite an existing result), then preserve a supplied editable SVG or build from actual CSV data. Before rendering, `build_chart.py --mapping` creates `data-mapping.json` with `exports: []`; then run `scripts/render_svg.py --svg ... --pdf ... --provenance data-mapping.json --report render-report.json` (preferred), or `scripts/render_chart.py --renderer auto` (PyMuPDF → CairoSVG → Inkscape, plus explicit `command`). `render_svg.py --renderer auto` tries PyMuPDF, CairoSVG, Inkscape, rsvg-convert, and Playwright-Chromium in order; do not wait for or install a missing renderer. Inspect actual previews and record honest observations, then finalize with `contract_guard.py validate --case ... --result ... --output-root /app/output` and stop. Builder warnings (`--strict` is optional and returns 2 after writing SVG/mapping) and advanced validator failures should be recorded in `validation.json`/`result.json` limitations rather than blocking usable SVG/PDF/PNG deliverables; use `partial` when required data/export items remain unresolved. `python -m unittest discover -s tests -v` is for authors/CI only, is not required during official case execution, and must not block delivery.
+
 ## 1. Data inventory and mapping ledger
 
 Never edit the original source table. Record each source with `id`, `path`, `sha256`, `bytes`, `version` (if actually available), parser/tool version, sheet/table, headers, and row-count observations. For the bundled CSV builder, use UTF-8 with an optional BOM and actual header names. `source_row`/`source_end_row` are 1-based physical lines. A one-line header puts the first data record at line 2, but quoted multiline headers/records are handled by the CSV parser rather than by a fixed line assumption. Blank and ragged records are rejected so rows cannot be silently renumbered.
@@ -80,9 +84,9 @@ Colors, markers, and line styles should remain distinguishable in grayscale wher
 Text and layout behavior:
 
 - title, legend entries, error meaning, axis labels, category ticks, and footnotes remain editable SVG text;
-- word/CJK wrapping uses deterministic estimated character widths;
+- word/CJK wrapping uses deterministic estimated character widths and preserves spaces between words;
 - legend entries flow into rows, category labels wrap within their slots, and all annotation blocks are reserved before plot bounds are computed;
-- impossible text/plot constraints fail with an actionable error instead of clipping; `--strict` also returns nonzero for estimated font-shrink warnings after retaining the SVG;
+- impossible text/plot constraints fail with an actionable error instead of clipping; `--strict` is an optional author check that returns nonzero for estimated font-shrink warnings after retaining the SVG and mapping, so official runtime builds should omit it and record warnings instead of blocking delivery;
 - actual renderer font/glyph inspection is still required because the builder does not use font metrics.
 
 The SVG has `mark-r<physical start line>` groups with `data-source-row`, `data-source-end-row`, current `data-source-sha256`, field names, verbatim x/y values, parsed y/error values, series, and vector bar/point/error geometry. Line polylines record ordered source rows. Embedded metadata contains mapping version, current CSV SHA-256, and mapping fields. `--mapping` emits observed source-row/mark/series counters and the initial bidirectional ledger.
@@ -97,7 +101,15 @@ Do not replace editable text/marks with a screenshot or outlined font. If only P
 
 ## 6. Real rendering and export records
 
-`scripts/render_chart.py` selects CairoSVG first in auto mode when importable, otherwise Inkscape; explicit selection is supported. It observes the renderer version and runs the real renderer without a shell. A custom command is available for another actual renderer:
+Preferred command: `scripts/render_svg.py` renders the exact SVG to real PDF/PNG, updates matching `exports` records in `data-mapping.json`, and writes `--report render-report.json`:
+
+```bash
+python scripts/render_svg.py \
+  --svg /app/output/chart.svg --pdf /app/output/chart.pdf --png /app/output/chart.png \
+  --provenance /app/output/data-mapping.json --report /app/output/render-report.json --dpi 300
+```
+
+`render_svg.py --renderer auto` tries PyMuPDF, CairoSVG, Inkscape, rsvg-convert, and Playwright-Chromium in order; it records renderer/version, source SHA-256, export hashes, PNG pixel dimensions, and structural checks. The chart-specific wrapper `scripts/render_chart.py` remains available and its auto mode now also tries PyMuPDF first, then CairoSVG, then Inkscape, with explicit selection or a custom no-shell command retained:
 
 ```bash
 python scripts/render_chart.py \
@@ -106,11 +118,11 @@ python scripts/render_chart.py \
   --renderer auto --dpi 300
 ```
 
-Custom mode requires `--command` with `{input}`, `{output}`, `{format}`, `{dpi}`, `{width}`, and/or `{height}` placeholders plus an actually observed `--renderer-version`. The wrapper does not install tools. PNG dimensions can be explicitly requested with `--png-width`/`--png-height`.
+Custom chart mode requires `--command` with `{input}`, `{output}`, `{format}`, `{dpi}`, `{width}`, and/or `{height}` placeholders plus an actually observed `--renderer-version`. PNG dimensions can be explicitly requested with `--png-width`/`--png-height` (supported by PyMuPDF/CairoSVG/Inkscape and custom placeholders). Neither wrapper installs tools.
 
-Before rendering, stale PDF/PNG success records are removed. Each output is rendered to a temporary file, structurally checked, accepted only if the SVG hash remains current, atomically moved into place, and recorded with `path`, `renderer`, `version`, exact `command`, `source_sha256`, output `sha256`, requested DPI, and observed PNG pixel dimensions. A partial renderer failure retains any independently successful current export and its record, records the other failure, and returns nonzero. The export report contains actual success/failure counters.
+Both wrappers remove stale PDF/PNG success records before rendering. Each output is rendered to a temporary file, structurally checked, accepted only if the SVG hash remains current, atomically moved into place, and recorded with `path`, `renderer`, `version`, exact `command`, `source_sha256`, output `sha256`, requested DPI, and observed PNG pixel dimensions. A partial renderer failure retains any independently successful current export and its record, records the other failure, and returns nonzero. The export report contains actual success/failure counters (`render_svg.py` uses summary `exports`/`counters`; `render_chart.py` uses per-format `attempts`).
 
-Use additional actual tools for requested physical size, DPI metadata, font availability/embedding, page geometry, color mode, and transparency. Requested DPI and pixel dimensions alone do not prove journal compliance. Never rename one format into another.
+Use additional actual tools for requested physical size, DPI metadata, font availability/embedding, page geometry, color mode, and transparency. Requested DPI and pixel dimensions alone do not prove journal compliance. PyMuPDF/CairoSVG/Inkscape/rsvg/Playwright can differ in font substitution, text metrics, and page sizing. Never rename one format into another.
 
 ## 7. Validation and provenance limits
 
@@ -124,12 +136,12 @@ Use additional actual tools for requested physical size, DPI metadata, font avai
 6. visible title/axis/category/note layout, legend series/order/colors, and current bidirectional provenance coverage;
 7. current PDF/PNG export hashes, PNG chunk boundaries/CRC/IEND, PDF final startxref/EOF structure, and rejection of `complete` when any check fails.
 
-It cannot prove that selected fields answer the scientific question, that supplied statistics are valid, that a citation supports an annotation, that text is visually legible in the chosen font, or that an export meets journal requirements. Review those separately. If the case explicitly omits records, create a disclosed admitted-row source/mapping and adapt validation transparently rather than hiding omissions or forcing them through the all-record validator.
+It cannot prove that selected fields answer the scientific question, that supplied statistics are valid, that a citation supports an annotation, that text is visually legible in the chosen font, or that an export meets journal requirements. Review those separately. Save `validation.json`; if warnings/failures remain, record them honestly in `result.json` limitations and do not block usable deliverables unless required mapping/export items are unresolved. If the case explicitly omits records, create a disclosed admitted-row source/mapping and adapt validation transparently rather than hiding omissions or forcing them through the all-record validator.
 
 ## 8. Result, failure, and observed-work records
 
-Start `result.json` from the actual contract, preserving every key and expected type. Include exact `case_id`, artifact paths, source references, uncertainties, changes, and honest `complete`/`partial`/`failed` state in the contract-designated fields (or permitted additional fields). A style success does not make a mapping failure complete.
+Start `result.json` from the actual contract, preserving every key and expected type. `scripts/contract_guard.py scaffold --case /input/case.json --result /app/output/result.json` creates the initial shell only when the result does not exist; it fills declared standard fields (status/partial, empty or clearly marked arrays) while preserving declared field names/types and refusing to invent data. `contract_guard.py validate --case ... --result ... --output-root /app/output` checks exact `case_id`, all declared contract fields and types, status honesty, required standard arrays, artifact file existence, and optional artifact SHA-256 values; it is structural and does not judge scientific or visual quality. Include artifact paths, source references, uncertainties, changes, and honest `complete`/`partial`/`failed` state in the contract-designated fields (or permitted additional fields). A style success does not make a mapping failure complete.
 
-Treat missing data, conflicting sources, invalid values, missing fonts, and export failures as distinct conditions. Save partial mapping/specification/source artifacts early. Never conceal a failure by clearing a field, renaming a file extension, inventing a value, or claiming an unobserved check or score.
+Treat missing data, conflicting sources, invalid values, missing fonts, and export failures as distinct conditions. Save partial mapping/specification/source artifacts early. Never conceal a failure by clearing a field, renaming a file extension, inventing a value, or claiming an unobserved check or score. Record warnings/advanced-validator failures in limitations/validation.json rather than discarding usable deliverables or looping indefinitely.
 
 Builder counters, renderer attempts, validation checks, actual elapsed time, observed manual edit items, and rebuild/rerender counts may be recorded when measured. Same-input/version/export parameters are required for a fair comparison. These local observations are not a claimed baseline quality or efficiency gain; the platform supplies any comparative evaluation.

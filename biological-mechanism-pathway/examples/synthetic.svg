@@ -24,19 +24,19 @@
 <g id="node-a" data-entity-type="protein" data-compartment="cyto" data-location="inside" data-x="50" data-y="120" data-width="130" data-height="60" data-external-id="" data-aliases="[]" data-evidence="S1:synthetic">
 <rect x="50" y="120" width="130" height="60" rx="10" fill="#ffffff" stroke="#222222" stroke-width="1.5"/>
 <text x="115" y="156.8" font-family="Arial, Helvetica, sans-serif" font-size="17" text-anchor="middle" fill="#111111" data-text-fit="estimated">
-<tspan x="115" dy="0">ProteinA</tspan>
+<tspan x="115" dy="0">Protein A</tspan>
 </text>
 </g>
 <g id="node-b" data-entity-type="protein" data-compartment="cyto" data-location="inside" data-x="280" data-y="120" data-width="130" data-height="60" data-external-id="" data-aliases="[]" data-evidence="S1:synthetic">
 <rect x="280" y="120" width="130" height="60" rx="10" fill="#ffffff" stroke="#222222" stroke-width="1.5"/>
 <text x="345" y="156.8" font-family="Arial, Helvetica, sans-serif" font-size="17" text-anchor="middle" fill="#111111" data-text-fit="estimated">
-<tspan x="345" dy="0">ProteinB</tspan>
+<tspan x="345" dy="0">Protein B</tspan>
 </text>
 </g>
 <g id="node-c" data-entity-type="protein" data-compartment="cyto" data-location="inside" data-x="510" data-y="120" data-width="130" data-height="60" data-external-id="" data-aliases="[]" data-evidence="S1:synthetic">
 <rect x="510" y="120" width="130" height="60" rx="10" fill="#ffffff" stroke="#222222" stroke-width="1.5"/>
 <text x="575" y="156.8" font-family="Arial, Helvetica, sans-serif" font-size="17" text-anchor="middle" fill="#111111" data-text-fit="estimated">
-<tspan x="575" dy="0">ProteinC</tspan>
+<tspan x="575" dy="0">Protein C</tspan>
 </text>
 </g>
 </g>
@@ -53,7 +53,7 @@
 </g>
 <g id="layer-footnotes" font-family="Arial, Helvetica, sans-serif" font-size="12.24" fill="#444444">
 <text x="20" y="442.24" font-family="Arial, Helvetica, sans-serif" font-size="12.24">
-<tspan x="20" dy="0">Syntheticinterfaceillustration;notabiologicalclaimorformalcaseresult.</tspan>
+<tspan x="20" dy="0">Synthetic interface illustration; not a biological claim or formal case result.</tspan>
 </text>
 </g>
 </svg>

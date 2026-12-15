@@ -16,10 +16,12 @@ Export the selected PPTX itself to a fresh version directory:
 python scripts/render_workflow.py export --pptx /app/work/synthetic/adapted.pptx --output-dir /app/work/synthetic/rendered --report /app/work/synthetic/rendered/render.json
 ```
 
+If LibreOffice/soffice is unavailable, render the actual PPTX with the runtime's `office-renderer` (and `pdf-render-tool` for PDF→PNG), place the real PDF/PNG files in `/app/work/synthetic/rendered` (PNG names ending in slide numbers), and verify them with the `verify` command below. Use `--allow-missing-pdf` only when no PDF can be produced, and record that limitation. `pptx_engine.py edit` also supports `add_textbox` for overlaying native editable text on image-only slides (see `references/engine-schema.md`).
+
 After actually viewing every PNG, create an inspection JSON with one record per slide: `slide_number`, `status` (`pass`, `repaired`, or `issues`), `findings`, `observer`, `observation`, `inspected_at`, and the current `pptx_sha256`/`png_sha256` from the report. Verify with:
 
 ```bash
 python scripts/render_workflow.py verify --pptx /app/work/synthetic/adapted.pptx --pdf /app/work/synthetic/rendered/adapted.pdf --png-dir /app/work/synthetic/rendered/previews --inspection /app/work/inspection.json --require-inspection --report /app/work/synthetic/rendered/final-check.json
 ```
 
-`run_observer.py run --log ... --stage ... --context /app/work/synthetic/observation-context.json -- <command>` measures real steps and artifact hashes. `summarize` reports only observed deltas for matching contexts and explicit numeric metric files; no score or baseline gain is inferred.
+`run_observer.py run --log ... --stage ... --context /app/work/synthetic/observation-context.json -- <command>` measures real steps and artifact hashes. `summarize` reports only observed deltas for matching contexts and explicit numeric metric files; no score or baseline gain is inferred. Author tests are for maintenance only and are not required during official case execution; optional audits must not block a valid deliverable.

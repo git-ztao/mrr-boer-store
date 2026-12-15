@@ -7,6 +7,21 @@ description: Organize existing research material into an audience-specific, time
 
 Turn supplied research into a deliverable argument for a specific audience and clock. The core unit is a source-backed page claim with a role in the narrative, not a compressed paper section.
 
+## 官方运行时快速路径
+
+The official budget is 64 requests, 900 s, and 16384 tokens/response. In official case execution the primary executable route is **`deck_engine.py` (build/edit/adapt on the actual supplied template/layouts and starting deck) → `render_audit.py` real render → `contract_guard.py`**. Author unit tests are not run during official execution, and optional validators never block delivery of a usable deck.
+
+1. **Inspect the actual case.** Read `/input/case.json`, `/input/task.md`, declared materials/resources, the actual supplied template PPTX (masters/layouts/placeholders), any starting deck, and original images; read `environment/resources.yaml` when present. Record exact `case_id`, every original `output_contract` field, fixed audience, duration, slide count, and whether the task is build/edit/adapt.
+2. **Scaffold an early honest result.** `python scripts/contract_guard.py scaffold --case /input/case.json --result /app/output/result.json` preserves every original contract field with `status: "partial"`; update it in place as real artifacts appear and never overwrite supplied inputs.
+3. **Write the constrained narrative plan** `/app/work/narrative_plan.json` (schema in `references/runtime-and-output.md`). Use the exact case values: `brief.slide_count` and `brief.duration_seconds`; exactly that many `pages` with contiguous 1-based `slide_number`, and per-page `seconds` summing exactly to the duration. Each page has one primary claim, source locators under the full-source rule (no unsupported numbers/claims; gaps recorded as uncertainties), notes, and transition. Set top-level `template` to the actual supplied PPTX and `default_layout` to an exact unique layout name or zero-based index (or per-page `layout`), plus `visible_support`/`body`, `body_placeholder`, real source `images` paths/hashes (proportional `contain`, explicit box or actual placeholder), and speaker notes.
+4. **Build or adapt the real editable deck with `deck_engine.py`.**
+   - Build using the actual template/master/layouts: `python scripts/deck_engine.py build --plan /app/work/narrative_plan.json --output /app/output/presentation.pptx --change-log /app/output/deck-build.json --audit /app/output/pptx-audit.json --require-notes`
+   - When the case supplies an actual starting deck that requires a source-preserving edit/adapt, do not rebuild: use `python scripts/deck_engine.py edit --source <starting.pptx> --operations <ops.json> --output /app/output/presentation.pptx --change-log ... --audit ... --require-notes` or `python scripts/deck_engine.py adapt --source <starting.pptx> --template <template.pptx> --plan <adapt-plan.json> --output /app/output/presentation.pptx --change-log ... --audit ... --require-notes`.
+   - Verify real embedded notes, images, layouts/masters and fixed slide/time constraints in the saved PPTX.
+5. **Render real PDF and per-slide PNGs.** `python scripts/render_audit.py render /app/output/presentation.pptx --output-dir /app/output --work-dir /app/work/render --log /app/output/render-log.json --inspection-template /app/work/inspection.json` discovers actual local LibreOffice and `pdftoppm`, records versions/commands/counts/current hashes, and writes every inspection page as `not_reviewed`. If renderers are absent it writes an honest failure log: keep the usable PPTX, disclose, and use `partial`.
+6. **Inspect the actual previews.** Open every generated slide PNG and record per-slide `status: "reviewed"`, actual `reviewer`, current `source_png_sha256`, and `defects` in the inspection JSON only after actually inspecting. Otherwise leave `not_reviewed` and disclose it. Then optionally run `python scripts/render_audit.py check --log /app/output/render-log.json --inspection /app/work/inspection.json`.
+7. **Finalize the exact contract and stop.** Fill every original contract field with artifact paths/current hashes, refresh hashes after the last edit, and set `status` truthfully. Optionally run `python scripts/contract_guard.py validate --case /input/case.json --result /app/output/result.json --output-root /app/output`. Optional checks (`specialized_check.py`, `pptx_audit.py --strict-geometry`, `render_audit.py check`) must not block a usable deck: if one fails or inspection/render is incomplete, keep real artifacts, disclose the gap, and remain `partial`.
+
 ## Trigger boundary
 
 Trigger on “organize this paper for a 12-minute defense,” “adapt this group meeting for reviewers,” “decide which results belong on the main path,” or “prepare notes and likely questions with source locations.”
@@ -27,7 +42,7 @@ At run time:
 
 - Read `/input/case.json` and `/input/task.md` completely; inspect actual `/input/materials`, `/input/resources`, any starting deck/template, and `environment/resources.yaml` when present.
 - Treat the actual source files, not topic labels, as scientific authority. Read the case’s `output_contract` before authoring result fields.
-- Python 3.10+ standard library runs supplied checks. `scripts/deck_engine.py` is copied/adapted into this Skill and has no cross-Skill runtime reference. Its build command requires already available `python-pptx` and Pillow (locally tested with python-pptx 1.0.2); direct OOXML edit/adapt retains unaffected package parts and uses Pillow for bitmap dimensions. Use available PDF/OCR/render/font/Office tools. Do not install globally, use credentials, upload, or invent tool availability.
+- Python 3.10+ standard library runs supplied checks, including `scripts/contract_guard.py` (scaffold/validate with strict JSON, original contract fields, declared types, and artifact hashes). `scripts/deck_engine.py` is copied/adapted into this Skill and has no cross-Skill runtime reference. Its build command requires already available `python-pptx` and Pillow (locally tested with python-pptx 1.0.2); direct OOXML edit/adapt retains unaffected package parts and uses Pillow for bitmap dimensions. Use available PDF/OCR/render/font/Office tools. Do not install globally, use credentials, upload, or invent tool availability.
 - Record observed tools/versions and their limitations. High-level PPTX libraries may not preserve notes, masters, charts, or all package parts; verify rather than assume. `scripts/render_audit.py` uses real LibreOffice/`pdftoppm` executables when present and otherwise writes a failure log instead of simulating previews.
 
 ## Procedure
@@ -36,7 +51,7 @@ At run time:
 
 Extract the exact audience, occasion, desired decision/understanding, prior knowledge, duration, fixed slide count, language, template, required sections, and Q&A constraints. Translate the goal into an observable outcome, such as “reviewers can identify the supported innovation and its boundary,” without inventing results.
 
-If any brief field is absent, use a clearly labeled conservative planning assumption only when the task permits; otherwise record it as missing. Fixed constraints override defaults. Create `/app/work/run_log.json`, an early honest partial `/app/output/result.json`, and input hashes before expensive processing.
+If any brief field is absent, use a clearly labeled conservative planning assumption only when the task permits; otherwise record it as missing. Fixed constraints override defaults. Create `/app/work/run_log.json`, an early honest partial `/app/output/result.json` via `python scripts/contract_guard.py scaffold --case /input/case.json --result /app/output/result.json`, and input hashes before expensive processing.
 
 ### 2. Build a claim-and-evidence inventory
 
@@ -78,13 +93,13 @@ Export the selected PPTX to PDF and every slide to PNG using an available render
 python scripts/render_audit.py render /app/output/presentation.pptx --output-dir /app/output --work-dir /app/work/render --log /app/output/render-log.json --inspection-template /app/work/inspection.json
 ```
 
-Inspect all pages for overflow, clipping, overlap, font/glyph substitution, distorted or cropped figures, contrast, page order, and template consistency. Confirm that each slide visibly supports its single claim and that timing and transitions remain feasible after edits. Record an actual reviewer, per-slide `reviewed` status, current PNG hashes, and defects; never return the unedited template as proof of review. Then run `python scripts/render_audit.py check --log /app/output/render-log.json --inspection /app/work/inspection.json`.
+Inspect all pages for overflow, clipping, overlap, font/glyph substitution, distorted or cropped figures, contrast, page order, and template consistency. Confirm that each slide visibly supports its single claim and that timing and transitions remain feasible after edits. Record an actual reviewer, per-slide `reviewed` status, current PNG hashes, and defects; never return the unedited template as proof of review. Leave pages `not_reviewed` if you could not actually inspect them and disclose that limit. Once inspected, run `python scripts/render_audit.py check --log /app/output/render-log.json --inspection /app/work/inspection.json` as an optional supporting check; its failure must not delete or block the usable PPTX/plan.
 
 Repair by changing selection, splitting/recombining within the fixed count, moving detail to notes/backup, or reflowing. Never shrink text below the template’s readable minimum merely to force fit. Re-render affected pages, reinspect, and refresh hashes. If rendering is unavailable, keep the real PPTX/plan and failure log and mark the delivery partial.
 
 ### 7. Finalize and preserve the audit trail
 
-Deliver the actual selected deck and previews, the narrative plan, page-level evidence map, Q&A map, timing summary, change records, and run log. In `result.json`, preserve the exact `case_id` and **every original `output_contract` field**, plus actual main-result/artifact paths, sources, status, uncertainties, limitations, and change records.
+Deliver the actual selected deck and previews, the narrative plan, page-level evidence map, Q&A map, timing summary, change records, and run log. In `result.json`, preserve the exact `case_id` and **every original `output_contract` field**, plus actual main-result/artifact paths, sources, status, uncertainties, limitations, and change records. Use `python scripts/contract_guard.py validate --case /input/case.json --result /app/output/result.json --output-root /app/output` as the optional final supporting check.
 
 Use `complete` only when mandatory editable artifacts, notes/notes fallback disclosure, evidence mapping, and rendered inspection satisfy the case. Use `partial` when a usable artifact exists but specified gaps remain. Use `failed` when no main result can be produced. Missing source material, an unsupported scientific inference, and a software failure are different states and must be described separately.
 
@@ -112,17 +127,18 @@ Unless the original contract specifies other names:
 
 ## Self-check and illustrative invocation
 
-Run from the installed Skill root:
+`python -m unittest discover -s tests -v` is an author-maintenance check, not required during official case execution (the official budget is 64 requests / 900 s / 16384 tokens per response). Optional supporting checks may be run from the installed Skill root when time permits:
 
 ```bash
+python scripts/contract_guard.py scaffold --case /input/case.json --result /app/output/result.json
 python scripts/contract_guard.py validate --case /input/case.json --result /app/output/result.json --output-root /app/output
 python scripts/specialized_check.py /app/output/narrative_plan.json --slides <required-count> --seconds <required-total-seconds> --qa /app/output/qa_map.json
 python scripts/deck_engine.py build --plan /app/output/narrative_plan.json --output /app/output/presentation.pptx --change-log /app/output/deck-build.json --audit /app/output/pptx-audit.json --require-notes
 python scripts/pptx_audit.py /app/output/presentation.pptx --json /app/work/final_pptx_audit.json --require-notes --strict-geometry
+python scripts/render_audit.py render /app/output/presentation.pptx --output-dir /app/output --work-dir /app/work/render --log /app/output/render-log.json --inspection-template /app/work/inspection.json
 python scripts/render_audit.py check --log /app/output/render-log.json --inspection /app/work/inspection.json
-python tests/test_validators.py
 ```
 
-These checks cover contract completeness, timing/count arithmetic, duplicate pages, claim/source structure, Q&A references, narrative-to-PPTX execution, actual layouts/images/notes, OOXML integrity, geometry, current render hashes, and attributed inspection. They do not prove scientific correctness, audience fit, delivery quality, or glyph-level text fit; source review and visual inspection remain required.
+These checks cover contract completeness, timing/count arithmetic, duplicate pages, claim/source structure, Q&A references, narrative-to-PPTX execution, actual layouts/images/notes, OOXML integrity, geometry, current render hashes, and attributed inspection. They do not prove scientific correctness, audience fit, delivery quality, or glyph-level text fit; source review and visual inspection remain required. A failed optional check must not block or delete usable artifacts: keep them, disclose the gap, and use `partial`.
 
 **Illustrative only—not a formal case or prepared answer:** for an actual 10-minute, 8-page reviewer brief, read `/input/case.json`, scaffold with `python scripts/contract_guard.py scaffold --case /input/case.json --result /app/output/result.json`, construct the source inventory and an 8-page/600-second plan only if those constraints truly appear in the case, then produce and inspect the artifacts above. The numbers here demonstrate the interface, not a prescribed answer.

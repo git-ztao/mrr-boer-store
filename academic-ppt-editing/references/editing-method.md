@@ -91,8 +91,10 @@ Classify differences as intended, necessary propagation, or unintended. Resolve 
 
 ## 7. Render inspection
 
-Render the selected PPTX itself, not a parallel mockup. Produce a PDF and one PNG per slide. Review the entire deck as contact sheets for consistency and each slide at readable scale for local defects. Check title/body/footer boundaries, line breaks, glyph coverage, font substitution, contrast, overlaps, crop, aspect ratio, figure legibility, and slide order.
+Render the selected PPTX itself, not a parallel mockup. Produce a PDF and one PNG per slide using LibreOffice/soffice + pdftoppm when available, or the runtime's `office-renderer`/`pdf-render-tool` fallback on the actual PPTX/PDF; verify real files with `render_workflow.py verify`. Review the entire deck as contact sheets for consistency and each slide at readable scale for local defects. Check title/body/footer boundaries, line breaks, glyph coverage, font substitution, contrast, overlaps, crop, aspect ratio, figure legibility, and slide order.
+
+Image-only slides or equations keep the original picture; disclose that internal content is not natively editable and use `add_textbox`/`set_notes` for native overlays. Treat static audits as optional aids; they never block a valid deliverable. Fixed slide count and time take precedence over extra content.
 
 OOXML bounds checks cannot detect all text overflow because font metrics, autofit, line breaking, and renderer behavior vary. Conversely, an element extending beyond slide bounds may be an intentional background. Treat static findings as leads, then decide from rendered evidence and record intentional exceptions.
 
-When a defect appears, change one controlled factor, snapshot, re-render, and compare. If a font is unavailable, record requested and observed fonts. Do not assert visual parity solely because page counts match or a renderer returned zero.
+When a defect appears, change one controlled factor, snapshot, re-render, and compare. If a font is unavailable, record requested and observed fonts. Do not assert visual parity solely because page counts match or a renderer returned zero. Author unit tests (`python -m unittest discover -s tests`) are maintenance-only and not required during official case execution.

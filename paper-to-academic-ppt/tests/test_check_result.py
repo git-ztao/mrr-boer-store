@@ -225,6 +225,34 @@ class CheckResultTests(unittest.TestCase):
             self.assertEqual(2, check_result.main(arguments))
 
 
+    def test_partial_scaffold_with_null_contract_fields_does_not_raise_type_errors(self):
+        self.result["status"] = "partial"
+        self.result["presentation"] = None
+        self.result["evidence"] = None
+        self.result["uncertainties"] = ["synthetic unfinished extraction"]
+        self.write_result()
+        errors, _ = self.check()
+        self.assertEqual([], errors)
+
+    def test_embedded_json_string_and_list_valued_contracts(self):
+        embedded = {"case_id": "embedded", "output_contract": json.dumps(
+            {"properties": {"deck": {"type": "string"}, "preview": {"type": "array"}}})}
+        self.assertEqual((["deck", "preview"], []),
+                         check_result.expected_fields(embedded["output_contract"]))
+        self.case["output_contract"] = {"deck": ["pptx"], "status": "string", "required": ["deck", "status"]}
+        self.result = {
+            "case_id": "synthetic-deck-001", "deck": "academic_presentation.pptx",
+            "status": "complete", "sources": [{"id": "S1"}], "uncertainties": [], "changes": [],
+        }
+        self.write_result()
+        self.write_valid_artifacts()
+        errors, _ = self.check()
+        self.assertEqual([], errors)
+        fields, errors = check_result.expected_fields(embedded["output_contract"])
+        self.assertEqual([], errors)
+        self.assertEqual(["deck", "preview"], fields)
+
+
 class ContractShapeTests(unittest.TestCase):
     def test_common_contract_shapes(self):
         self.assertEqual(

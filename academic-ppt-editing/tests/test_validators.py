@@ -194,6 +194,36 @@ class ContractTests(unittest.TestCase):
         self.assertFalse(report["ok"])
         self.assertTrue(any("does not match declared type object" in error for error in report["errors"]))
 
+    def test_scaffold_contract_declaring_standard_fields_is_valid_partial(self) -> None:
+        case = {"case_id": "synthetic-standard-fields", "output_contract": {
+            "status": {"type": "string"},
+            "sources": {"type": "array"},
+            "uncertainty": {"type": "array"},
+            "change_records": {"type": "array"},
+            "artifacts": {"type": "array"},
+            "limitations": {"type": "array"},
+        }}
+        scaffold = contract_guard.scaffold_result(case)
+        self.assertEqual(scaffold["status"], "partial")
+        self.assertEqual(scaffold["sources"], [])
+        self.assertEqual(scaffold["artifacts"], [])
+        with tempfile.TemporaryDirectory() as root:
+            report = contract_guard.validate_result(case, scaffold, root)
+        self.assertTrue(report["ok"], report)
+
+    def test_artifact_list_of_string_paths_is_validated(self) -> None:
+        case = fixture_json("case.json")
+        with temporary_file(".txt") as artifact:
+            artifact.write_text("synthetic validator artifact\n", encoding="utf-8")
+            result = fixture_json("result.success.json")
+            result["artifacts"] = [artifact.name]
+            report = contract_guard.validate_result(case, result, artifact.parent)
+            self.assertTrue(report["ok"], report)
+            result["artifacts"] = ["missing-synthetic-artifact.pptx"]
+            missing = contract_guard.validate_result(case, result, artifact.parent)
+            self.assertFalse(missing["ok"])
+            self.assertTrue(any("does not exist" in error for error in missing["errors"]))
+
 
 class SpecializedTests(unittest.TestCase):
     def arguments(self) -> dict:
