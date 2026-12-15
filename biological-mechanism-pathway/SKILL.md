@@ -34,7 +34,7 @@ Use [references/method.md](references/method.md) and scripts via paths relative 
 3. **Create an edge ledger before layout.** For each interaction record source entity, target entity, relation, direction, compartment, evidence locator/strength, and uncertainty. Distinguish activation, inhibition, binding, phosphorylation, ubiquitination/other modification, recruitment, and transport. Binding is not automatically directional. An unknown relation or direction remains explicitly unknown.
 4. **Constrain topology and compartments.** Preserve upstream/downstream order, branches, feedback loops, receptor/membrane placement, extracellular/cytoplasmic/nuclear location, and transport across boundaries. A clean layout never justifies moving an entity to another compartment or reversing an edge.
 5. **Audit visual encodings.** Map color, size, line width, shape, and grouping to supplied expression, significance, confidence, time, or entity categories only. Legend, figure, and source data must contain the same categories and values. Use redundant line/endpoint cues, not color alone, for regulation.
-6. **Edit or build deterministically.** Preserve unrelated IDs, geometry, labels, groups, style, and source bytes in source-preserving edits; log before/after values. Use `scripts/edit_svg.py` for sparse leaf-text/attribute edits to existing SVG without overwriting the original; rebuild builder-generated art from its changed spec. For a new diagram, derive a JSON spec and run `scripts/build_pathway.py --strict`. Choose ports/`via` for important interactions, mark cross-compartment transport explicitly, and resolve every warning rather than patching previews. The builder emits stable IDs, fitted editable text, obstacle-aware orthogonal routes, explicit edge semantics, compartment constraints, evidence attributes, and a matching relation/uncertainty legend.
+6. **Edit or build deterministically.** Preserve unrelated IDs, geometry, labels, groups, style, and source bytes in source-preserving edits; log before/after values. Use `scripts/edit_svg.py` for sparse leaf-text/attribute edits to existing SVG without overwriting the original; rebuild builder-generated art from its changed spec. For a new diagram, derive a JSON spec and run `scripts/build_pathway.py --strict`. Choose ports/`via` for important interactions, mark cross-compartment transport explicitly, and resolve every warning rather than patching previews. The builder emits stable IDs, fitted editable text, obstacle-aware orthogonal routes, explicit edge semantics, compartment constraints, evidence attributes, and a matching relation/uncertainty legend. It routes to actual hexagon mid-vertices and warns on positive-area node overlaps as well as edge/annotation collisions.
 7. **Render and inspect.** Export the exact current SVG to PDF/PNG with requested dimensions, DPI, fonts, line widths, and color settings; add every case-requested target format. Check arrow/bar endpoints, direction, crossings, compartment membership, glyph rendering, legends, labels, and crowding in both previews. Correct the editable source/spec and rerender. Record each export's `path`, `renderer`, `version`, `command`, current `source_sha256`, and output `sha256`; stale-source or stale-output records fail validation.
 
 ## Output set
@@ -66,15 +66,18 @@ python "$SKILL_ROOT/scripts/validate_pathway.py" \
   --provenance /app/output/provenance.json --report /app/output/validation.json
 ```
 
-Run `python -m unittest discover -s tests -v` from the installed skill root for synthetic builder/edit/validator success and failure tests. Then independently compare every node/edge/compartment with primary evidence, inspect both previews, and confirm a label can be edited without altering unrelated topology. Automated geometry/export checks do not prove biological correctness.
+For a source-preserving edit without a builder spec, omit optional `--spec`; generic editable-SVG, provenance, contract, and current-export checks still run, but edge/compartment semantics require independent source review. Run `python -m unittest discover -s tests -v` from the installed skill root for synthetic builder/edit/validator success and failure tests. Then independently compare every node/edge/compartment with primary evidence, inspect both previews, and confirm a label can be edited without altering unrelated topology. Automated geometry/export checks do not prove biological correctness.
 
 ## Minimal invocation — illustrative only, not a formal result
+
+A reusable synthetic input and explicitly illustrative editable SVG are in `examples/synthetic-spec.json` and `examples/synthetic.svg`; see `examples/README.md`. They are not official answers, biological claims, or completed case outputs.
 
 ```bash
 SKILL_ROOT=/skills/weekly-skill
 python "$SKILL_ROOT/scripts/build_pathway.py" \
-  --spec /app/work/pathway-spec.json --output /app/output/pathway.svg --strict
-# Keep the exact final rebuild input as /app/output/pathway-spec.json.
+  --spec "$SKILL_ROOT/examples/synthetic-spec.json" --output /app/output/pathway.svg --strict
+# For a real case, use its source-derived spec and keep the exact final rebuild
+# input as /app/output/pathway-spec.json.
 ```
 
 For an existing-SVG edit, illustrative operation input is `[{"id":"label-1","text":"source-supported replacement","reason":"requested correction","source_ids":["paper-1"],"actor":"agent"}]`; illustrative outputs are edited SVG plus hash/change report:
@@ -86,6 +89,10 @@ python "$SKILL_ROOT/scripts/edit_svg.py" \
 ```
 
 The specification and edits must be extracted from the current case sources. These are only interface examples, not prepared answers or official test outputs. Sparse editing rejects duplicate/missing IDs, stable-ID replacement, and implicit edits to text containing child markup; edit a leaf `<text>` or rebuild from spec.
+
+## Observed records, not gain claims
+
+Builder stdout reports actual node/edge/compartment/warning counts; edit reports record actual hashes and changed objects; validation reports actual checks. Record elapsed time, manual edit items, and rebuild/rerender counts only when observed under identical inputs and tool permissions. These are reproducibility records, not a claimed quality/efficiency gain over a baseline Agent; the platform supplies any comparison.
 
 ## Limitations
 

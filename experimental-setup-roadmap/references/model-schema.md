@@ -50,7 +50,7 @@ Required fields:
 - `id`, `from`, `to`, `medium`, `source_refs`;
 - `from` and `to` are objects `{ "component_id": "...", "port_id": "optional..." }`;
 - `medium` is `material`, `energy`, or `information`;
-- optional `label`, `direction` (`forward` default or `bidirectional`), `status` (`confirmed`, `inferred`, `uncertain`), `order`, `parameters`, and `waypoints` (a list of finite absolute `{x,y}` corridor points). Without waypoints the builder deterministically routes around unrelated nodes; explicit routes are still visually reviewed.
+- optional `label`, `direction` (`forward` default or `bidirectional`), `status` (`confirmed`, `inferred`, `uncertain`), `order`, `parameters`, and `waypoints` (a list of finite absolute `{x,y}` corridor points). Without waypoints the builder deterministically routes around unrelated nodes; an explicit route that intersects an unrelated node is rejected, and explicit routes are still visually reviewed.
 
 Self-loops require `recycle: true` and evidence. `inferred` requires `rationale`; `uncertain` requires an `uncertainty_id` present in the top-level uncertainty records. The builder uses dashed lines for non-confirmed relations and labels their status, preventing inference from masquerading as fact.
 

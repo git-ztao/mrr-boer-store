@@ -1,0 +1,5 @@
+condition,response,treatment,provided_se
+Control,1.25,A,0.10
+Control,1.50,B,0.15
+Treatment,2.50,A,0.20
+Treatment,2.00,B,0.12

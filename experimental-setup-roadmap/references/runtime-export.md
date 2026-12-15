@@ -33,11 +33,13 @@ Render from the final SVG/native source, not from an unrelated mockup. Respect r
 
 Inspect actual file signatures and nonzero size. A `.pdf` or `.png` extension alone is not evidence. `check_result.py` performs basic signature and dimension checks. Visual review must still detect clipped text, overlaps, blank pages, substitution, wrong arrowheads, and color/gray-scale failures.
 
+For the final current-export check, `render-log.json` has `source: {path, sha256}`, `artifacts: [{path, kind: "pdf"|"png", sha256}]`, and `visual_inspection: {status: "reviewed", reviewer: "actual reviewer/model", findings: [...]}`. Paths must remain under `/app/output`. Use `not_reviewed` while inspection is pending, never prefill `reviewed`. Any later source/export edit requires rerendering, reinspection, and new hashes.
+
 Record font discovery/substitution and embedding checks using available PDF/font tools. If embedding cannot be inspected, state `not_checked` or `unknown`, never `embedded`. For CMYK or other specialized requirements, use a capable available exporter and record its actual color output; do not claim conversion based on an RGB SVG setting.
 
 ## Validation and result status
 
-`validate_model.py` returns nonzero for structural, evidence-reference, dependency, and explicit-geometry errors. `build_svg.py` emits deterministic fitted text and obstacle-routed paths and refuses unreadable overflow. `check_result.py` rejects duplicate/non-finite JSON, verifies common output-contract shapes and declared field types, exact case ID, required status/provenance records, and artifact presence/signatures. These are supporting checks, not a scientific or visual judge. Scientific judgments remain source-bound native/LLM review, as required by the organizer; export or literal-quote checks cannot certify them.
+`validate_model.py` returns nonzero for structural, evidence-reference, dependency, and explicit-geometry errors. `build_svg.py` emits deterministic fitted text, obstacle-routed paths, noncolliding step badges, and portable inline styles; it refuses unreadable overflow and explicit routes through unrelated nodes. `check_result.py` rejects duplicate/non-finite JSON, verifies common output-contract shapes and declared field types, exact case ID, required status/provenance records, and artifact presence/signatures. With `--require-current-export`, a complete result also needs `render-log.json` whose source and PDF/PNG hashes match current files and whose visual inspection has `status: "reviewed"` plus a nonempty `reviewer`. These are supporting checks, not a scientific or visual judge. Scientific judgments remain source-bound native/LLM review, as required by the organizer; export or literal-quote checks cannot certify them.
 
 On failure, retain logs and the latest usable editable artifact. Distinguish:
 

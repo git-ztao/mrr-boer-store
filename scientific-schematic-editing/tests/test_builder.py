@@ -16,7 +16,7 @@ import build_schematic
 import edit_svg
 import validate_common
 import validate_delivery
-from svg_common import fit_text, segment_hits_rectangle, shape_boundary
+from svg_common import fit_text, rectangle_overlap_count, segment_hits_rectangle, shape_boundary
 
 
 def fixture():
@@ -81,6 +81,13 @@ class SchematicBuilderTests(unittest.TestCase):
             validate_delivery.validate_svg(svg_path, report)
         self.assertIn("group-panel", required)
         self.assertTrue(report.ok, report.checks)
+
+    def test_packaged_synthetic_example_rebuilds_exactly(self):
+        raw = json.loads((ROOT / "examples" / "synthetic-spec.json").read_text(encoding="utf-8"))
+        warnings = []
+        svg = build_schematic.build(build_schematic.parse_spec(raw), warnings)
+        self.assertEqual(warnings, [])
+        self.assertEqual(svg, (ROOT / "examples" / "synthetic.svg").read_text(encoding="utf-8"))
 
     def test_missing_evidence_is_rejected(self):
         raw = fixture()
@@ -167,6 +174,16 @@ class SchematicBuilderTests(unittest.TestCase):
         build_schematic.build(build_schematic.parse_spec(raw), warnings)
         self.assertTrue(any("crossing" in warning for warning in warnings))
         self.assertTrue(any("annotation region" in warning for warning in warnings))
+
+    def test_node_overlap_is_a_warning_but_touching_is_allowed(self):
+        raw = fixture()
+        raw["edges"] = []
+        raw["nodes"][1]["x"] = 150
+        warnings = []
+        build_schematic.build(build_schematic.parse_spec(raw), warnings)
+        self.assertTrue(any("node bounding-box overlap" in warning for warning in warnings))
+        raw["nodes"][1]["x"] = 200
+        self.assertEqual(rectangle_overlap_count(build_schematic.parse_spec(raw)["nodes"]), 0)
 
     def test_strict_cli_retains_svg_but_fails_on_warnings(self):
         raw = fixture()

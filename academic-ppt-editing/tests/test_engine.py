@@ -11,6 +11,7 @@ import importlib.util
 import json
 import tempfile
 import unittest
+import warnings
 import zipfile
 from pathlib import Path
 
@@ -111,7 +112,9 @@ class EngineTests(unittest.TestCase):
         plan = self.dir / "build.json"
         put_json(plan, {"slides": [
             {"layout": 1, "title": "Synthetic supported claim", "body": ["Evidence one", "Evidence two"],
-             "images": [{"path": str(self.image), "box_inches": [7, 2, 5, 4]}],
+             "body_box_inches": [0.7, 1.5, 5.8, 4.5],
+             "images": [{"path": str(self.image), "box_inches": [7, 2, 5, 4],
+                         "alt_text": "Synthetic wide bitmap; no scientific data"}],
              "notes": "Synthetic speaker note", "evidence_ids": ["synthetic-c01"]},
             {"layout": 1, "title": "Second page", "body": ["Second body"], "notes": "Second note"}
         ]})
@@ -124,6 +127,8 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(prs.slides[0].notes_slide.notes_text_frame.text, "Synthetic speaker note")
         picture = next(s for s in prs.slides[0].shapes if s.shape_type == MSO_SHAPE_TYPE.PICTURE)
         self.assertAlmostEqual(picture.width / picture.height, 2.0, places=3)
+        self.assertEqual(picture._element.nvPicPr.cNvPr.get("descr"),
+                         "Synthetic wide bitmap; no scientific data")
         self.assertTrue(audit.audit_pptx(first["--output"], require_notes=True)["ok"])
         second = self.paths("built-two")
         args2 = ["build", "--plan", str(plan)] + [item for pair in second.items() for item in pair] + ["--require-notes"]
@@ -229,6 +234,101 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(engine.main(["adapt", "--source", str(source), "--template", str(target),
             "--plan", str(plan)] + [x for pair in bad.items() for x in pair]), 2)
         self.assertFalse(Path(bad["--output"]).exists())
+    def test_template_sample_slides_require_explicit_logged_removal(self) -> None:
+        target = self.make_target()
+        plan = self.dir / "template-with-samples.json"
+        put_json(plan, {"template": str(target), "slides": [
+            {"layout": "Synthetic Target Content", "title": "New synthetic page", "notes": "note"}]})
+        blocked = self.paths("template-blocked")
+        self.assertEqual(engine.main(["build", "--plan", str(plan)] +
+                                     [x for pair in blocked.items() for x in pair]), 2)
+        self.assertFalse(Path(blocked["--output"]).exists())
+        put_json(plan, {"template": str(target), "remove_template_slides": "yes",
+            "template_slide_reason": "Invalid non-boolean synthetic flag",
+            "slides": [{"layout": "Synthetic Target Content", "title": "Blocked", "notes": "note"}]})
+        invalid_flag = self.paths("invalid-template-flag")
+        self.assertEqual(engine.main(["build", "--plan", str(plan)] +
+                                     [x for pair in invalid_flag.items() for x in pair]), 2)
+        self.assertFalse(Path(invalid_flag["--output"]).exists())
+        put_json(plan, {"template": str(target), "remove_template_slides": True,
+            "template_slide_reason": "Synthetic sample slide was inspected and is not source content",
+            "slides": [{"layout": "Synthetic Target Content", "title": "New synthetic page", "notes": "note"}]})
+        allowed = self.paths("template-allowed")
+        self.assertEqual(engine.main(["build", "--plan", str(plan)] +
+                                     [x for pair in allowed.items() for x in pair]), 0)
+        record = json.loads(Path(allowed["--change-log"]).read_text(encoding="utf-8"))
+        self.assertEqual(record["changes"][0]["operation"], "remove_template_slides")
+        self.assertEqual(record["changes"][0]["count"], 1)
+
+    def test_cross_aspect_adaptation_preserves_unlisted_picture_ratio(self) -> None:
+        source, target = self.make_source(), self.make_target()
+        source_prs = Presentation(source)
+        group = source_prs.slides[0].shapes.add_group_shape()
+        grouped_picture = group.shapes.add_picture(str(self.image), Inches(1), Inches(5), width=Inches(4))
+        grouped_picture.name = "Unlisted grouped synthetic picture"
+        source_prs.save(source)
+        target_prs = Presentation(target)
+        target_prs.slide_height = Inches(10)  # Synthetic 4:3 target, unlike 16:9 source.
+        target_prs.save(target)
+        plan = self.dir / "cross-aspect.json"
+        put_json(plan, {"default_layout": "Synthetic Target Content", "resize_geometry": True})
+        output = self.paths("cross-aspect")
+        self.assertEqual(engine.main(["adapt", "--source", str(source), "--template", str(target),
+            "--plan", str(plan)] + [x for pair in output.items() for x in pair]), 0)
+        prs = Presentation(output["--output"])
+        picture = next(s for s in prs.slides[0].shapes if s.shape_type == MSO_SHAPE_TYPE.PICTURE)
+        self.assertAlmostEqual(picture.width / picture.height, 2.0, places=3)
+        group = next(s for s in prs.slides[0].shapes if s.shape_type == MSO_SHAPE_TYPE.GROUP)
+        self.assertAlmostEqual(group.width / group.height, 2.0, places=3)
+        nested = next(s for s in group.shapes if s.shape_type == MSO_SHAPE_TYPE.PICTURE)
+        self.assertAlmostEqual(nested.width / nested.height, 2.0, places=3)
+        self.assertAlmostEqual(prs.slide_width / prs.slide_height, 4 / 3, places=3)
+
+    def test_direct_image_duplicate_name_failure_and_alt_text_success(self) -> None:
+        source = self.make_source()
+        operations = self.dir / "duplicate-image.json"
+        put_json(operations, {"operations": [{"op": "add_image", "slide": 1,
+            "path": str(self.image), "box_inches": [1, 4, 3, 2], "name": "Title 1"}]})
+        bad = self.paths("duplicate-image")
+        self.assertEqual(engine.main(["edit", "--source", str(source), "--operations", str(operations)] +
+                                     [x for pair in bad.items() for x in pair]), 2)
+        self.assertFalse(Path(bad["--output"]).exists())
+        put_json(operations, {"operations": [{"op": "add_image", "slide": 1,
+            "path": str(self.image), "box_inches": [1, 4, 3, 2], "name": "Accessible synthetic figure",
+            "alt_text": "Synthetic blue rectangle; no scientific data"}]})
+        good = self.paths("accessible-image")
+        self.assertEqual(engine.main(["edit", "--source", str(source), "--operations", str(operations)] +
+                                     [x for pair in good.items() for x in pair]), 0)
+        prs = Presentation(good["--output"])
+        picture = next(s for s in prs.slides[0].shapes if s.name == "Accessible synthetic figure")
+        self.assertEqual(picture._element.nvPicPr.cNvPr.get("descr"),
+                         "Synthetic blue rectangle; no scientific data")
+        operations_data = json.loads(operations.read_text(encoding="utf-8"))
+        operations_data["operations"][0]["alt_text"] = None
+        put_json(operations, operations_data)
+        invalid_alt = self.paths("invalid-alt")
+        self.assertEqual(engine.main(["edit", "--source", str(source), "--operations", str(operations)] +
+                                     [x for pair in invalid_alt.items() for x in pair]), 2)
+        self.assertFalse(Path(invalid_alt["--output"]).exists())
+
+    def test_engine_rejects_duplicate_json_and_negative_layout(self) -> None:
+        plan = self.dir / "duplicate-json.json"
+        plan.write_text('{"slides": [], "slides": []}', encoding="utf-8")
+        bad_json = self.paths("duplicate-json")
+        self.assertEqual(engine.main(["build", "--plan", str(plan)] +
+                                     [x for pair in bad_json.items() for x in pair]), 2)
+        put_json(plan, {"slides": [{"layout": -1, "title": "bad synthetic index"}]})
+        negative = self.paths("negative-layout")
+        self.assertEqual(engine.main(["build", "--plan", str(plan)] +
+                                     [x for pair in negative.items() for x in pair]), 2)
+        self.assertFalse(Path(negative["--output"]).exists())
+        duplicate_package = self.make_source(name="duplicate-package.pptx")
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", UserWarning)
+            with zipfile.ZipFile(duplicate_package, "a") as archive:
+                archive.writestr("ppt/presentation.xml", archive.read("ppt/presentation.xml"))
+        with self.assertRaisesRegex(engine.EngineError, "Duplicate ZIP member"):
+            engine.Package.load(duplicate_package)
 
 
 if __name__ == "__main__":

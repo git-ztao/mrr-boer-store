@@ -1,0 +1,21 @@
+{
+  "operations": [
+    {
+      "op": "replace_text",
+      "target_id": "label-e1",
+      "text": "合成样本 A（已校正）",
+      "max_width": 180,
+      "max_height": 60,
+      "base_size": 15,
+      "min_size": 9,
+      "source_refs": ["L1"],
+      "reason": "Synthetic demonstration of a source-attributed label edit; not an official correction."
+    },
+    {
+      "op": "set_attributes",
+      "target_id": "source-asset",
+      "attributes": {"opacity": 0.95},
+      "reason": "Synthetic layout-only opacity demonstration."
+    }
+  ]
+}

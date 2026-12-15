@@ -16,6 +16,14 @@ Before parsing or rendering, create `/app/work`, `/app/output`, and a partial `r
 
 After each milestone—source inventory, page plan, first editable deck, first render—atomically update the result and relevant sidecars. Write a temporary file in the same directory and replace the prior JSON only after serialization succeeds. Keep snapshots in `/app/work`; final result paths must resolve under `/app/output`.
 
+Use `run_observer.py run` around real build/edit/render commands. Its log records elapsed wall time, exit status, declared observed artifacts with current hashes, and only caller-observed request counts. The default 900-second budget applies across a log, and the wrapper refuses to start a command when caller-supplied observed requests would exceed 64; the platform remains authoritative for both limits. `run_observer.py summarize` computes raw current-minus-baseline metrics only for identical canonical context fingerprints; quality deltas additionally require the same numeric metric keys. This is an observation mechanism, not evidence that a baseline was run or that quality improved.
+
+## Native render and hash-bound inspection
+
+`render_workflow.py export` runs the selected PPTX through actually installed LibreOffice/`soffice`, then `pdftoppm`, in a fresh versioned output directory. It saves renderer/rasterizer logs, elapsed times, commands, hashes, and count/signature/dimension/CRC checks; installed `pdfinfo` or `pypdf` supplies PDF page counts. Missing tools or stale output collisions fail explicitly. Technical export success remains `exported_pending_inspection`, not visual approval.
+
+After actually viewing every final PNG, create an inspection JSON containing a `slides` array. Each record needs `slide_number`, `status` (`pass`, `repaired`, or `issues`), `findings`, `observer`, `observation`, `inspected_at`, `pptx_sha256`, and `png_sha256` from the current render report. `render_workflow.py verify --require-inspection` rejects missing coverage, duplicate pages, blank observations, stale hashes, and issue statuses without findings. Its `metrics` object records slide/PDF/PNG counts, inspected pages, issue pages, and technical/inspection errors without assigning a scientific or official quality score.
+
 ## Evidence map shape
 
 Unless the original contract prescribes another schema, use:

@@ -163,6 +163,37 @@ class ContractTests(unittest.TestCase):
         self.assertIn("main_result", result)
         self.assertIn("evidence", result)
 
+    def test_schema_required_metadata_is_not_mistaken_for_fields(self) -> None:
+        case = {"case_id": "synthetic-schema", "output_contract": {
+            "type": "object", "required": ["deck"], "additionalProperties": True}}
+        result = contract_guard.scaffold_result(case)
+        self.assertIn("deck", result)
+        self.assertNotIn("type", result)
+        self.assertNotIn("required", result)
+        self.assertNotIn("additionalProperties", result)
+
+    def test_duplicate_and_nonfinite_json_are_rejected(self) -> None:
+        with temporary_file(".json") as path:
+            path.write_text('{"case_id": "x", "case_id": "y"}', encoding="utf-8")
+            with self.assertRaises(contract_guard.InputError):
+                contract_guard.load_json(path)
+            path.write_text('{"value": NaN}', encoding="utf-8")
+            with self.assertRaises(contract_guard.InputError):
+                contract_guard.load_json(path)
+
+    def test_declared_types_and_null_partial_scaffold(self) -> None:
+        case = fixture_json("case.json")
+        scaffold = contract_guard.scaffold_result(case)
+        with tempfile.TemporaryDirectory() as root:
+            initialized = contract_guard.validate_result(case, scaffold, root)
+            self.assertTrue(initialized["ok"], initialized)
+            wrong = fixture_json("result.success.json")
+            wrong["main_result"] = "not an object"
+            wrong["artifacts"] = []
+            report = contract_guard.validate_result(case, wrong, root)
+        self.assertFalse(report["ok"])
+        self.assertTrue(any("does not match declared type object" in error for error in report["errors"]))
+
 
 class SpecializedTests(unittest.TestCase):
     def arguments(self) -> dict:
@@ -215,6 +246,17 @@ class PptxAuditTests(unittest.TestCase):
             report = pptx_audit.audit_pptx(path, strict_geometry=True)
         self.assertFalse(report["ok"])
         self.assertTrue(any("out-of-bounds" in error for error in report["errors"]))
+    def test_duplicate_numeric_shape_id_failure(self) -> None:
+        parts = synthetic_parts()
+        duplicate = ("<p:sp><p:nvSpPr><p:cNvPr id='2' name='Different name'/>"
+                     "<p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr/></p:sp>")
+        parts["ppt/slides/slide1.xml"] = parts["ppt/slides/slide1.xml"].replace(
+            "</p:spTree>", duplicate + "</p:spTree>")
+        with temporary_file(".pptx") as path:
+            write_package(path, parts)
+            report = pptx_audit.audit_pptx(path)
+        self.assertFalse(report["ok"])
+        self.assertTrue(any("duplicate numeric shape ID" in error for error in report["errors"]))
 
 
 if __name__ == "__main__":

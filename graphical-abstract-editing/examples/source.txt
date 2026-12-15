@@ -1,0 +1,4 @@
+SYNTHETIC INTERFACE EXAMPLE — NOT AN OFFICIAL CASE OR RESEARCH FINDING
+
+L1 (page 1, Synthetic): The synthetic question is whether an interface mark remains traceable. The synthetic method maps sample A to sample B. The bounded synthetic conclusion is that the legend and entity share one declared value under the synthetic condition.
+D1 (source-data.csv, rows 2–3): Synthetic categories low=1 and high=2 arbitrary units are used only to exercise data-reference and legend interfaces.

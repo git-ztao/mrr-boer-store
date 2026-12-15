@@ -257,6 +257,7 @@ def audit_pptx(
                     errors.append(f"Slide {number} has no notesSlide relationship.")
 
                 shape_ids: set[str] = set()
+                numeric_shape_ids: set[str] = set()
                 tree = slide.find("p:cSld/p:spTree", NS)
                 if tree is None:
                     errors.append(f"Slide {number} has no shape tree: {slide_part}")
@@ -268,6 +269,12 @@ def audit_pptx(
                     slide_report["editable_object_count"] += 1
                     slide_report["object_types"][tag] = slide_report["object_types"].get(tag, 0) + 1
                     identity = _shape_id(shape)
+                    raw_id_node = shape.find(".//p:cNvPr", NS)
+                    raw_id = raw_id_node.get("id", "") if raw_id_node is not None else ""
+                    if raw_id:
+                        if raw_id in numeric_shape_ids:
+                            errors.append(f"Slide {number} has duplicate numeric shape ID {raw_id!r}.")
+                        numeric_shape_ids.add(raw_id)
                     if identity:
                         if identity in shape_ids:
                             errors.append(f"Slide {number} has duplicate shape identity {identity!r}.")

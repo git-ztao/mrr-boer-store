@@ -9,8 +9,8 @@ import sys
 from pathlib import Path
 
 from svg_common import (LayoutError, crossing_count, edge_label_position, fit_text,
-                        on_boundary, orthogonal_route, port_point, segment_hits_rectangle,
-                        shape_boundary, text_width, wrap_text)
+                        on_boundary, orthogonal_route, port_point, rectangle_overlap_count,
+                        segment_hits_rectangle, shape_boundary, text_width, wrap_text)
 
 ID_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 COLOR_RE = re.compile(r"^(#[0-9A-Fa-f]{3,8}|[A-Za-z]+|none)$")
@@ -326,6 +326,9 @@ def build(spec, warnings):
     crossings = crossing_count([edge["points"] for edge in spec["edges"]])
     if crossings:
         warnings.append(f'{crossings} proper edge crossing(s); adjust ports/via or canvas layout')
+    overlaps = rectangle_overlap_count(spec["nodes"])
+    if overlaps:
+        warnings.append(f'{overlaps} node bounding-box overlap(s); adjust node geometry or canvas layout')
     out.extend(['</g>', '<g id="layer-nodes">'])
     for n in spec["nodes"]:
         out.append(f'<g id="node-{n["id"]}" data-x="{fmt(n["x"])}" data-y="{fmt(n["y"])}" data-width="{fmt(n["width"])}" data-height="{fmt(n["height"])}" data-evidence="{html.escape(n["evidence"], quote=True)}">')

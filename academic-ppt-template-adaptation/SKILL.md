@@ -32,7 +32,7 @@ At run time:
 
 ## Executable adaptation engine: invoke it on the real decks
 
-A layout map alone is not an adapted presentation. After inventorying the actual source and target, write the engine plan and invoke the direct-OOXML adapter. Read [references/engine-schema.md](references/engine-schema.md) for the full JSON schema, selector rules, and build/edit fallback commands. Run from this installed Skill root:
+A layout map alone is not an adapted presentation. After inventorying the actual source and target, write the engine plan and invoke the direct-OOXML adapter. Read [references/engine-schema.md](references/engine-schema.md) for the full JSON schema, selector rules, and build/edit fallback commands; [examples/README.md](examples/README.md) generates a reusable synthetic source/starting deck/target template for an executable smoke run. Run from this installed Skill root:
 
 ```bash
 python scripts/pptx_engine.py adapt --source /app/work/versions/source-input.pptx --template /app/work/versions/target-template.pptx --plan /app/work/adapt-plan.json --output /app/work/versions/v001-adapted.pptx --template-map /app/work/template_map.json --deviations /app/work/layout_deviations.json --change-log /app/work/change_records.json --audit /app/work/template_audit.json --require-notes
@@ -40,7 +40,7 @@ python scripts/pptx_engine.py adapt --source /app/work/versions/source-input.ppt
 
 Use `default_layout` for a deck-wide actual target layout or a per-slide `layout`; integer layout selectors are zero-based and names must match exactly and uniquely. Map selected source objects by exact shape name/ID to semantic target placeholders (`title`, `body:1`, `pic:2`, etc.). Add bounded `fit_text` rules and proportional image-containment rules. Omit `notes` to preserve original notes; provide it only for an intentional logged replacement. Set `resize_geometry` false only when dimensions already match or explicit independent geometry is preferred.
 
-The adapter starts from the source package rather than rebuilding slides. It imports the selected target layout → master → theme dependency graph with collision-free part names, adds the imported master to the presentation, and rewires every slide's actual layout relationship. Source charts, workbooks, notes, media, animations, and unsupported XML remain unless a selected operation changes them. Placeholder assignment can remove explicit text geometry and direct font/size/color overrides to enable real target inheritance. Image operations retain original media and use one uniform contain scale; no crop/fill is silently applied. Text fitting is only a deterministic estimate with a declared minimum and fail/warn policy.
+The adapter starts from the source package rather than rebuilding slides. It imports the selected target layout → master → theme dependency graph with collision-free part names, adds the imported master to the presentation, and rewires every slide's actual layout relationship. Source charts, workbooks, notes, media, animations, and unsupported XML remain unless a selected operation changes them. Placeholder assignment can remove explicit text geometry and direct font/size/color overrides to enable real target inheritance. Image operations retain original media and use one uniform contain scale; no crop/fill is silently applied. Text fitting is only a deterministic estimate with a declared minimum and fail/warn policy. During cross-aspect canvas resizing, **all** pictures (including unlisted ones) retain aspect ratio: top-level pictures are individually contained and whole groups receive a uniform outer transform so nested pictures are not stretched. Strict JSON, duplicate ZIP-member, and duplicate numeric-shape-ID checks reject ambiguous inputs.
 
 Every successful run writes a structural audit, per-slide template map, whole-deck `uninspected`/`partial` deviation records, hashes, and detailed package-preservation/change records. Deterministic ZIP metadata supports repeated-run comparison. The engine refuses ambiguous objects/layouts, missing required geometry, unsupported image operations, and fail-policy overflow. It does **not** render, inspect fonts/glyphs, validate scientific fidelity, or claim visual parity. Its generated deviations are deliberately not `pass`; replace them only after actual final-render inspection. On failure, keep the source snapshot, inspect the failure log, correct the plan, and write a new version rather than overwriting the only good deck.
 
@@ -48,7 +48,7 @@ Every successful run writes a structural audit, per-slide template map, whole-de
 
 ### 1. Snapshot and inventory both decks
 
-Copy no original over another. Save `/app/work/versions/source-input.pptx` and `target-template.pptx` snapshots plus SHA-256 hashes. Create `/app/work/run_log.json`, change records, and an early honest partial `/app/output/result.json`.
+Copy no original over another. Save `/app/work/versions/source-input.pptx` and `target-template.pptx` snapshots plus SHA-256 hashes. Create `/app/work/run_log.json`, change records, and an early honest partial `/app/output/result.json` with `contract_guard.py scaffold` before adaptation. Stay within 64 model requests/900 seconds; wrap expensive commands with `run_observer.py run` to enforce remaining wall time and record measured elapsed time, exit status, caller-observed request counts, and artifact hashes.
 
 Audit slide size, masters, layouts, placeholder types/indices/geometry, theme fonts/colors, explicit run formatting, background, footers/page numbers, media, charts, notes, and editable objects. Build a source-content inventory with per-page claim/evidence and figure references before changing layout. Identify unsupported features and missing fonts with actual probes.
 
@@ -84,7 +84,7 @@ Compare target and output theme/master/layout part hashes where reuse is expecte
 
 ### 6. Render and inspect the entire deck
 
-Use an available renderer to export the final PPTX to PDF and each page to PNG. Inspect every final slide at readable scale and use contact sheets for batch consistency. Check overflow, clipping, overlaps, missing glyphs/fonts, theme/color fidelity, footer/page number consistency, distorted/cropped images, chart/legend legibility, slide order, and notes displacement where inspectable.
+Use an available renderer to export the final PPTX to PDF and each page to PNG. For a fresh version run `python scripts/render_workflow.py export --pptx /app/work/versions/v001-adapted.pptx --output-dir /app/work/render/v001 --report /app/work/render/v001/render.json`; it invokes actual LibreOffice/`soffice` and `pdftoppm`, records commands/version logs/timings, checks counts via installed `pdfinfo` or `pypdf`, hashes current outputs, and refuses stale preview mixing. Inspect every final slide at readable scale and use contact sheets for batch consistency. Check overflow, clipping, overlaps, missing glyphs/fonts, theme/color fidelity, footer/page number consistency, distorted/cropped images, chart/legend legibility, slide order, and notes displacement where inspectable. Write per-page observations with observer, time, findings, and current PPTX/PNG hashes, then run `render_workflow.py verify --require-inspection`; missing, blank, or stale inspection records fail and cannot be relabeled as `pass`.
 
 Compare against source and target-template renders when available. Matching page count or a zero renderer exit does not establish visual equivalence. Save per-page findings, intentional differences, unresolved deviations, and before/after previews. Re-render all changed pages and any pages affected by shared master/theme changes.
 
@@ -92,7 +92,7 @@ Compare against source and target-template renders when available. Matching page
 
 Deliver the selected editable PPTX, actual PDF/PNG previews, template/layout audit, evidence map, deviations, change records, run log, and `result.json`. Preserve the exact `case_id` and **every original `output_contract` field**; include actual source/template inventories, main artifacts, status, uncertainties, limitations, and change records. Final paths must exist under `/app/output`.
 
-Use `complete` only when mandatory content, real inheritance, editable output, and rendered whole-deck inspection satisfy the case. Use `partial` for real output with unresolved fonts, objects, notes, rendering, or other requirements. Use `failed` when no requested adapted artifact can be produced. Separate missing inputs, unsupported scientific content, and tool failures.
+Use `complete` only when mandatory content, real inheritance, editable output, and rendered whole-deck inspection satisfy the case. Use `partial` for real output with unresolved fonts, objects, notes, rendering, or other requirements. Use `failed` when no requested adapted artifact can be produced. Separate missing inputs, unsupported scientific content, and tool failures. Save actual audit/render metrics and use `run_observer.py summarize` only with identical observed context fingerprints and metric keys; raw current-minus-baseline deltas are not official scores or assumed improvements.
 
 ## Outputs
 
@@ -104,6 +104,7 @@ Unless the case specifies different names:
 - `evidence_map.json`: final page/object/claim and visual to original source locators.
 - `layout_deviations.json`: per-page static/render findings, intentional exceptions, repairs, and unresolved issues.
 - `change_records.json` and `run_log.json`: snapshots, hashes, actual tools/commands, font probes, diffs, and inspections.
+- `render.json`, `inspection.json`, and `observation-summary.json`: actual export/inspection coverage and measured efficiency/quality records or an explicit no-baseline statement.
 - `result.json`: all original contract fields plus honest execution metadata.
 
 ## Failure handling
@@ -124,6 +125,7 @@ Run from the installed Skill root:
 python scripts/contract_guard.py validate --case /input/case.json --result /app/output/result.json --output-root /app/output
 python scripts/pptx_audit.py /app/output/presentation.pptx --json /app/output/template_audit.json --require-notes
 python scripts/specialized_check.py /app/output/layout_deviations.json --slide-count <actual-count>
+python scripts/render_workflow.py verify --pptx /app/output/presentation.pptx --pdf /app/output/presentation.pdf --png-dir /app/output/previews --inspection /app/output/inspection.json --require-inspection --report /app/output/render-verification.json
 python -m unittest discover -s tests -p "test_*.py" -v
 ```
 

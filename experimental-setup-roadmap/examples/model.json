@@ -1,0 +1,48 @@
+{
+  "case_id": "synthetic-minimal-example",
+  "sources": [
+    {
+      "id": "S1",
+      "path": "examples/source.txt",
+      "sha256": "7b438d32e51dfc3b0497ce11816129768d572877f5f521c940d1e0f260f14ea8",
+      "locators": {
+        "L1": {"page": 1, "excerpt": "Pump P-101 supplies synthetic feed to reactor R-101. Operate P-101 as step 1."},
+        "L2": {"page": 1, "excerpt": "Controller TIC-101 measures the R-101 temperature at a synthetic setpoint of 25 °C."},
+        "L3": {"section": "Roadmap", "excerpt": "Synthetic stage 2 checks the drawing and depends on stage 1."}
+      }
+    }
+  ],
+  "canvas": {"width": 900, "height": 600, "background": "#ffffff", "title": "SYNTHETIC apparatus and roadmap interface"},
+  "components": [
+    {"id": "pump", "label": "P-101 Feed pump", "source_refs": ["L1"], "x": 40, "y": 100, "width": 180, "height": 100,
+     "parameters": [{"name": "feed", "value": "synthetic", "source_refs": ["L1"]}]},
+    {"id": "reactor", "label": "R-101 Reactor", "source_refs": ["L1"], "x": 400, "y": 100, "width": 220, "height": 110}
+  ],
+  "ports": [
+    {"id": "pump-out", "component_id": "pump", "label": "outlet", "role": "outlet", "source_refs": ["L1"]},
+    {"id": "reactor-in", "component_id": "reactor", "label": "inlet", "role": "inlet", "source_refs": ["L1"]}
+  ],
+  "connections": [
+    {"id": "feed", "from": {"component_id": "pump", "port_id": "pump-out"}, "to": {"component_id": "reactor", "port_id": "reactor-in"},
+     "medium": "material", "direction": "forward", "label": "synthetic feed", "source_refs": ["L1"]}
+  ],
+  "steps": [
+    {"id": "operate", "order": 1, "label": "Operate P-101", "component_ids": ["pump"], "source_refs": ["L1"]}
+  ],
+  "controls": [
+    {"id": "temperature", "label": "TIC-101 Temperature measurement", "kind": "sensor", "target_component_id": "reactor",
+     "parameter": "temperature", "setpoint": "25", "unit": "°C", "source_refs": ["L2"], "x": 40, "y": 320, "width": 220, "height": 110}
+  ],
+  "stages": [
+    {"id": "prepare", "order": 1, "objective": "Prepare synthetic interface", "method_refs": ["operate"], "source_refs": ["L3"],
+     "x": 350, "y": 330, "width": 200, "height": 110},
+    {"id": "check", "order": 2, "objective": "Check synthetic drawing", "depends_on": ["prepare"], "milestone": "interface checked", "source_refs": ["L3"],
+     "x": 650, "y": 330, "width": 200, "height": 110}
+  ],
+  "legend": [
+    {"id": "material", "label": "Material flow", "medium": "material", "stroke": "#176b87"},
+    {"id": "dependency", "label": "Roadmap dependency", "medium": "information", "stroke": "#6c4aa0", "dash": "10 5"}
+  ],
+  "uncertainties": [],
+  "changes": []
+}

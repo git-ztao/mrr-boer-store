@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Synthetic interface fixtures only; no official case content or prepared output."""
+import hashlib
 import json
 import sys
 import tempfile
@@ -12,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from validate_model import validate
 from build_svg import build, wrap_text
-from check_result import check
+from check_result import check, check_current_export
 
 
 def valid_fixture():
@@ -50,6 +51,9 @@ class ModelTests(unittest.TestCase):
         self.assertIn('id="connection-ab"', svg)
         self.assertIn('id="dependency-', svg)
         self.assertIn('marker-end="url(#arrow-material)"', svg)
+        root = ET.fromstring(svg)
+        badge = next(node for node in root.iter() if node.get("id") == "s1")
+        self.assertEqual((badge[0].get("cx"), badge[0].get("cy")), ("62", "64"))
 
     def test_failure_bad_port_and_cycle(self):
         model = valid_fixture()
@@ -102,6 +106,9 @@ class ModelTests(unittest.TestCase):
         path = next(element for element in root.iter() if element.get("id") == "connection-ab")[0]
         self.assertGreaterEqual(path.get("d").count("L"), 2, path.get("d"))
         self.assertNotEqual(path.get("d"), "M 150 240 L 550 240")
+        model["connections"][0]["waypoints"] = [{"x": 350, "y": 240}]
+        with self.assertRaisesRegex(ValueError, "intersects an unrelated node"):
+            build(model)
 
     def test_explicit_overlap_and_canvas_overflow_are_rejected(self):
         model = valid_fixture()
@@ -189,6 +196,23 @@ class ResultTests(unittest.TestCase):
             result_path.write_text('{"case_id": "a", "case_id": "b"}', encoding="utf-8")
             errors, _ = check(self.case(), output, "diagram")
             self.assertTrue(any("duplicate JSON key" in error for error in errors))
+
+    def test_current_export_success_and_stale_hash_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in ("figure.svg", "figure.pdf", "figure.png"):
+                (root / name).write_bytes(("synthetic-" + name).encode("utf-8"))
+            def digest(name):
+                return hashlib.sha256((root / name).read_bytes()).hexdigest()
+            log = {"source": {"path": "figure.svg", "sha256": digest("figure.svg")},
+                   "artifacts": [{"path": "figure.pdf", "kind": "pdf", "sha256": digest("figure.pdf")},
+                                 {"path": "figure.png", "kind": "png", "sha256": digest("figure.png")}],
+                   "visual_inspection": {"status": "reviewed", "reviewer": "synthetic-test"}}
+            (root / "render-log.json").write_text(json.dumps(log), encoding="utf-8")
+            self.assertEqual(check_current_export(root), [])
+            (root / "figure.svg").write_text("changed after render", encoding="utf-8")
+            errors = check_current_export(root)
+            self.assertTrue(any("source hash is stale" in error for error in errors))
 
 
 if __name__ == "__main__":

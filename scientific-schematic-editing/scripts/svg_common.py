@@ -377,6 +377,20 @@ def edge_label_position(points, offset=10):
     return (a[0] + b[0]) / 2 + nx * offset, (a[1] + b[1]) / 2 + ny * offset, length
 
 
+def rectangle_overlap_count(nodes):
+    """Count positive-area node bounding-box overlaps; touching edges are allowed."""
+    count = 0
+    for first in range(len(nodes)):
+        a = nodes[first]
+        for second in range(first + 1, len(nodes)):
+            b = nodes[second]
+            overlap_width = min(a["x"] + a["width"], b["x"] + b["width"]) - max(a["x"], b["x"])
+            overlap_height = min(a["y"] + a["height"], b["y"] + b["height"]) - max(a["y"], b["y"])
+            if overlap_width > 1e-7 and overlap_height > 1e-7:
+                count += 1
+    return count
+
+
 def crossing_count(paths):
     """Count proper segment crossings; shared endpoints and collinear overlap are separate issues."""
     def orientation(a, b, c):

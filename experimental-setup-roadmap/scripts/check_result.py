@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import struct
@@ -208,7 +209,61 @@ def check_artifacts(output_dir, kind):
     return errors, by_ext, required
 
 
-def check(case, output_dir, kind):
+def check_current_export(output_dir):
+    """Verify that declared previews and inspection belong to the current editable source."""
+    errors = []
+    try:
+        log = load_json(output_dir / "render-log.json")
+        if not isinstance(log, dict):
+            raise ValueError("render log root must be an object")
+        source = log.get("source", {})
+        artifacts = log.get("artifacts", [])
+        if not isinstance(artifacts, list):
+            raise ValueError("render log artifacts must be a list")
+
+        def resolve(raw):
+            if not isinstance(raw, str) or not raw:
+                raise ValueError("render log path must be a nonempty string")
+            path = Path(raw)
+            path = path if path.is_absolute() else output_dir / path
+            path = path.resolve()
+            try:
+                path.relative_to(output_dir.resolve())
+            except ValueError:
+                raise ValueError(f"render log path escapes output directory: {raw}")
+            return path
+
+        source_path = resolve(source.get("path"))
+        if not source_path.is_file():
+            errors.append("current export: editable source is missing")
+        elif source.get("sha256") != hashlib.sha256(source_path.read_bytes()).hexdigest():
+            errors.append("current export: editable source hash is stale")
+        kinds = set()
+        for record in artifacts:
+            if not isinstance(record, dict):
+                errors.append("current export: artifact record must be an object")
+                continue
+            path = resolve(record.get("path"))
+            kind = record.get("kind", path.suffix.lower().lstrip("."))
+            kinds.add(kind)
+            if not path.is_file():
+                errors.append(f"current export: missing {kind} artifact {record.get('path')!r}")
+            elif record.get("sha256") != hashlib.sha256(path.read_bytes()).hexdigest():
+                errors.append(f"current export: stale {kind} artifact {record.get('path')!r}")
+        if not {"pdf", "png"}.issubset(kinds):
+            errors.append("current export: render log must include current PDF and PNG artifacts")
+        inspection = log.get("visual_inspection", {})
+        if (not isinstance(inspection, dict) or inspection.get("status") != "reviewed"
+                or not str(inspection.get("reviewer", "")).strip()):
+            errors.append("current export: attributed visual_inspection.status=reviewed is required")
+        elif inspection.get("defects"):
+            errors.append("current export: unresolved visual-inspection defects remain")
+    except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
+        errors.append(f"current export: {exc}")
+    return errors
+
+
+def check(case, output_dir, kind, require_current_export=False):
     errors, warnings = [], []
     output_dir = Path(output_dir)
     result_path = output_dir / "result.json"
@@ -257,6 +312,8 @@ def check(case, output_dir, kind):
             uncertainty = nested(result, "uncertainty")
         if not uncertainty:
             errors.append(f"{status} result: explain limits in uncertainties")
+    if status == "complete" and require_current_export:
+        errors.extend(check_current_export(output_dir))
     return errors, warnings
 
 
@@ -266,13 +323,14 @@ def main(argv=None):
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--kind", choices=("diagram", "deck"), default="diagram")
     parser.add_argument("--report", type=Path)
+    parser.add_argument("--require-current-export", action="store_true", help="Require current source/PDF/PNG hashes and attributed visual review in render-log.json for complete results.")
     args = parser.parse_args(argv)
     try:
         case = load_json(args.case)
     except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
         print(json.dumps({"valid": False, "errors": [f"case: {exc}"], "warnings": []}, ensure_ascii=False, indent=2))
         return 2
-    errors, warnings = check(case, args.output_dir, args.kind)
+    errors, warnings = check(case, args.output_dir, args.kind, args.require_current_export)
     report = {
         "valid": not errors,
         "errors": errors,

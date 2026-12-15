@@ -49,7 +49,7 @@ Color must agree between mark and legend and remain interpretable under common c
 
 Use panel numbers or a clear reading path for question → method → result → conclusion. Establish one focal point, normally the core result. Give the message/conclusion enough room for qualifiers. Avoid repeated titles, paragraphs, tiny references, and unrelated decoration. Captions or a sidecar notes file can carry secondary detail, but central conditions belong on the canvas.
 
-Set explicit coordinates in the IR. The builder's defaults only demonstrate the interface. Adjust layout after inspecting real rendering; do not change IDs or evidence when moving objects. Check text metrics with the actual font because simple character-based wrapping is only approximate.
+Set explicit coordinates in the IR. The builder's defaults deterministically place omitted panels/entities but only demonstrate the interface. Explicit panel/entity overlap and canvas/panel overflow are validation errors. English/CJK/long-token text is conservatively fitted, relations are routed around unrelated entities, and explicit corridors through obstacles are rejected. Adjust layout after inspecting real rendering; do not change IDs or evidence when moving objects. Check text metrics with the actual font because character-based fitting remains approximate. Portable inline fills/strokes reduce renderer dependence but do not replace pixel review.
 
 For existing artwork, preserve native layers and objects. A source-preserving edit should retain the composition and unaffected objects unless the task asks for restructuring. Log before/after values and reasons for every scientific or source-asset change. Conversion to SVG alone does not prove native edit fidelity.
 

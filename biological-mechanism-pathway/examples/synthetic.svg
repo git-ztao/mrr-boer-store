@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="460" viewBox="0 0 800 460" role="img">
+<title>Synthetic biological pathway</title>
+<metadata id="pathway-provenance">{&quot;encodings&quot;:[],&quot;synthetic&quot;:true}</metadata>
+<g id="layer-compartments">
+<g id="compartment-cyto" data-compartment-kind="cytoplasm" data-x="20" data-y="50" data-width="740" data-height="250" data-evidence="S1:synthetic">
+<rect x="20" y="50" width="740" height="250" rx="6" fill="#f7f7f7" stroke="#555555" stroke-width="1.5"/>
+<text x="29" y="72" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="bold">
+<tspan x="29" dy="0">Cytoplasm</tspan>
+</text>
+</g>
+</g>
+<g id="layer-edges">
+<g id="edge-activate" data-source="a" data-target="b" data-source-port="auto" data-target-port="auto" data-relation="activation" data-direction="source_to_target" data-uncertain="false" data-crosses-compartment="false" data-points="[[180.0,150.0],[280.0,150.0]]" data-evidence-strength="" data-evidence="S1:synthetic">
+<polyline points="180,150 280,150" fill="none" stroke="#222222" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon data-endpoint="arrow" points="280,150 270,154 270,146" fill="#222222" stroke="none"/>
+</g>
+<g id="edge-inhibit" data-source="b" data-target="c" data-source-port="auto" data-target-port="auto" data-relation="inhibition" data-direction="source_to_target" data-uncertain="false" data-crosses-compartment="false" data-points="[[410.0,150.0],[510.0,150.0]]" data-evidence-strength="" data-evidence="S1:synthetic">
+<polyline points="410,150 510,150" fill="none" stroke="#222222" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<line data-endpoint="bar" x1="510" y1="156" x2="510" y2="144" stroke="#222222" stroke-width="2.5"/>
+</g>
+</g>
+<g id="layer-nodes">
+<g id="node-a" data-entity-type="protein" data-compartment="cyto" data-location="inside" data-x="50" data-y="120" data-width="130" data-height="60" data-external-id="" data-aliases="[]" data-evidence="S1:synthetic">
+<rect x="50" y="120" width="130" height="60" rx="10" fill="#ffffff" stroke="#222222" stroke-width="1.5"/>
+<text x="115" y="156.8" font-family="Arial, Helvetica, sans-serif" font-size="17" text-anchor="middle" fill="#111111" data-text-fit="estimated">
+<tspan x="115" dy="0">ProteinA</tspan>
+</text>
+</g>
+<g id="node-b" data-entity-type="protein" data-compartment="cyto" data-location="inside" data-x="280" data-y="120" data-width="130" data-height="60" data-external-id="" data-aliases="[]" data-evidence="S1:synthetic">
+<rect x="280" y="120" width="130" height="60" rx="10" fill="#ffffff" stroke="#222222" stroke-width="1.5"/>
+<text x="345" y="156.8" font-family="Arial, Helvetica, sans-serif" font-size="17" text-anchor="middle" fill="#111111" data-text-fit="estimated">
+<tspan x="345" dy="0">ProteinB</tspan>
+</text>
+</g>
+<g id="node-c" data-entity-type="protein" data-compartment="cyto" data-location="inside" data-x="510" data-y="120" data-width="130" data-height="60" data-external-id="" data-aliases="[]" data-evidence="S1:synthetic">
+<rect x="510" y="120" width="130" height="60" rx="10" fill="#ffffff" stroke="#222222" stroke-width="1.5"/>
+<text x="575" y="156.8" font-family="Arial, Helvetica, sans-serif" font-size="17" text-anchor="middle" fill="#111111" data-text-fit="estimated">
+<tspan x="575" dy="0">ProteinC</tspan>
+</text>
+</g>
+</g>
+<g id="layer-legend" font-family="Arial, Helvetica, sans-serif" font-size="13.26">
+<text x="20" y="368.26" font-weight="bold">Legend</text>
+<g id="legend-relation-0" data-relation="activation" data-direction="source_to_target" data-uncertain="false"><line x1="22" y1="392.26" x2="60" y2="392.26" stroke="#222222" stroke-width="2"/><polygon data-endpoint="arrow" points="60,392.26 50,396.26 50,388.26" fill="#222222" stroke="none"/></g>
+<text x="72" y="397.26" font-family="Arial, Helvetica, sans-serif" font-size="13.26">
+<tspan x="72" dy="0">activation</tspan>
+</text>
+<g id="legend-relation-1" data-relation="inhibition" data-direction="source_to_target" data-uncertain="false"><line x1="22" y1="415.26" x2="60" y2="415.26" stroke="#222222" stroke-width="2"/><line data-endpoint="bar" x1="60" y1="421.26" x2="60" y2="409.26" stroke="#222222" stroke-width="2.5"/></g>
+<text x="72" y="420.26" font-family="Arial, Helvetica, sans-serif" font-size="13.26">
+<tspan x="72" dy="0">inhibition</tspan>
+</text>
+</g>
+<g id="layer-footnotes" font-family="Arial, Helvetica, sans-serif" font-size="12.24" fill="#444444">
+<text x="20" y="442.24" font-family="Arial, Helvetica, sans-serif" font-size="12.24">
+<tspan x="20" dy="0">Syntheticinterfaceillustration;notabiologicalclaimorformalcaseresult.</tspan>
+</text>
+</g>
+</svg>

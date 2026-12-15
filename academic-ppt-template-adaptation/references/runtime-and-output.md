@@ -10,6 +10,14 @@ Parse the actual `output_contract` before writing result fields. It may be a map
 
 Create `/app/work` and `/app/output`; write an honest partial `result.json` before adaptation. Snapshot source and target packages. Save template map, first adapted deck, package audit, and first render incrementally. Serialize JSON to a same-directory temporary file and atomically replace the previous version. Keep intermediate snapshots in `/app/work`; only selected final artifacts belong in `/app/output`.
 
+Use `run_observer.py run` around real adapt/render commands. Its log records elapsed wall time, exit status, observed artifact hashes, and only caller-observed request counts. The default 900-second budget applies across a log, and the wrapper refuses to start a command when caller-supplied observed requests would exceed 64; the platform remains authoritative for both limits. `run_observer.py summarize` computes raw current-minus-baseline metrics only for identical canonical context fingerprints; quality deltas additionally require identical numeric metric keys. This does not fabricate a baseline or establish improvement direction.
+
+## Native render and hash-bound inspection
+
+`render_workflow.py export` runs the selected PPTX through actually installed LibreOffice/`soffice`, then `pdftoppm`, in a fresh versioned output directory. It saves renderer/rasterizer logs, elapsed times, commands, hashes, and count/signature/dimension/CRC checks; installed `pdfinfo` or `pypdf` supplies PDF page counts. Missing tools or stale output collisions fail explicitly. Technical export success remains `exported_pending_inspection`, not visual approval.
+
+After actually viewing every final PNG, create an inspection JSON containing a `slides` array. Each record needs `slide_number`, `status` (`pass`, `repaired`, or `issues`), `findings`, `observer`, `observation`, `inspected_at`, `pptx_sha256`, and `png_sha256` from the current render report. `render_workflow.py verify --require-inspection` rejects missing coverage, duplicate pages, blank observations, stale hashes, and issue statuses without findings. Its `metrics` object records slide/PDF/PNG counts, inspected pages, issue pages, and technical/inspection errors without assigning a scientific or official quality score. Only after that review may matching `layout_deviations.json` records become `pass`/`repaired` with final preview paths.
+
 ## Template audit and map
 
 The audit should include slide size/count, slide → layout → master → theme chains, placeholder types/indices/geometry, explicit and theme typefaces, color schemes, notes/media/chart parts, shape counts, out-of-bounds candidates, and missing relationships. Hashes support before/after comparison but are not correctness scores.

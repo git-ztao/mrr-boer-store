@@ -1,0 +1,19 @@
+{
+  "width": 800,
+  "height": 460,
+  "title": "Synthetic biological pathway",
+  "metadata": {"synthetic": true},
+  "compartments": [
+    {"id": "cyto", "label": "Cytoplasm", "kind": "cytoplasm", "x": 20, "y": 50, "width": 740, "height": 250, "evidence": ["S1:synthetic"]}
+  ],
+  "nodes": [
+    {"id": "a", "label": "Protein A", "entity_type": "protein", "compartment": "cyto", "x": 50, "y": 120, "width": 130, "height": 60, "evidence": ["S1:synthetic"]},
+    {"id": "b", "label": "Protein B", "entity_type": "protein", "compartment": "cyto", "x": 280, "y": 120, "width": 130, "height": 60, "evidence": ["S1:synthetic"]},
+    {"id": "c", "label": "Protein C", "entity_type": "protein", "compartment": "cyto", "x": 510, "y": 120, "width": 130, "height": 60, "evidence": ["S1:synthetic"]}
+  ],
+  "edges": [
+    {"id": "activate", "source": "a", "target": "b", "relation": "activation", "evidence": ["S1:synthetic"]},
+    {"id": "inhibit", "source": "b", "target": "c", "relation": "inhibition", "evidence": ["S1:synthetic"]}
+  ],
+  "footnotes": ["Synthetic interface illustration; not a biological claim or formal case result."]
+}

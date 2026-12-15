@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Synthetic validator fixtures only; not official cases or prepared answers."""
+import hashlib
 import json
 import sys
+import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest.mock import patch
 
@@ -10,7 +13,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from validate_abstract import validate
 from build_svg import build
-from check_result import check
+from check_result import check, check_current_export
+from edit_svg import edit
 
 
 def valid_fixture():
@@ -34,7 +38,7 @@ def valid_fixture():
         ],
         "relations": [{"id": "rel", "from": "e1", "to": "e2", "panel_id": "r", "relation_type": "comparison", "direction": "forward", "source_refs": ["L1"]}],
         "encodings": [{"id": "enc", "panel_id": "r", "channel": "length", "data_ref": "D1", "source_refs": ["D1"], "legend_id": "leg", "unit": "arb", "scale": "linear", "domain": [0, 1]}],
-        "legends": [{"id": "leg", "label": "Synthetic scale", "unit": "arb", "entries": [{"label": "low"}]}],
+        "legends": [{"id": "leg", "label": "Synthetic scale", "unit": "arb", "entries": [{"value": "low", "label": "low", "color": "#dbeafe"}]}],
         "assets": [], "uncertainties": [], "changes": []
     }
 
@@ -66,6 +70,81 @@ class AbstractTests(unittest.TestCase):
         self.assertTrue(any("cannot be undirected" in e for e in errors))
         self.assertTrue(any("uncertainty_id" in e for e in errors))
 
+    def test_cjk_fit_and_deterministic_xml(self):
+        model = valid_fixture()
+        model["entities"][0]["label"] = "无空格中文科学实体标签需要确定性自动换行"
+        first, _ = build(model)
+        second, _ = build(model)
+        self.assertEqual(first, second)
+        root = ET.fromstring(first)
+        label = next(node for node in root.iter() if node.get("id") == "label-e1")
+        self.assertGreater(len(list(label)), 1)
+        self.assertIn("data-font-size", label.attrib)
+
+    def test_unreadable_text_fails_instead_of_clipping(self):
+        model = valid_fixture()
+        model["panels"][0]["width"] = 45
+        model["panels"][0]["claim"] = "This synthetic claim cannot fit the deliberately tiny panel"
+        with self.assertRaisesRegex(ValueError, "cannot fit|invalid model"):
+            build(model)
+
+    def test_obstacle_routing_and_explicit_collision_failure(self):
+        model = valid_fixture()
+        model["entities"] = [
+            {"id": "e1", "label": "A", "kind": "sample", "panel_id": "m", "source_refs": ["L1"], "x": 330, "y": 300, "width": 100, "height": 70},
+            {"id": "e2", "label": "B", "kind": "sample", "panel_id": "r", "source_refs": ["L1"], "x": 730, "y": 300, "width": 100, "height": 70},
+            {"id": "block", "label": "Block", "kind": "sample", "panel_id": "r", "source_refs": ["L1"], "x": 600, "y": 280, "width": 80, "height": 110},
+        ]
+        svg, _ = build(model)
+        root = ET.fromstring(svg)
+        relation = next(node for node in root.iter() if node.get("id") == "rel")
+        path = next(node for node in relation if node.tag.endswith("path"))
+        self.assertGreaterEqual(path.get("d").count("L"), 2)
+        model["relations"][0]["waypoints"] = [{"x": 640, "y": 335}]
+        with self.assertRaisesRegex(ValueError, "intersects an unrelated entity"):
+            build(model)
+
+    def test_entity_and_legend_share_encoding_entry(self):
+        model = valid_fixture()
+        model["encodings"][0]["channel"] = "color"
+        model["entities"][0]["encoding"] = {"encoding_id": "enc", "value": "low"}
+        errors, _ = validate(model)
+        self.assertEqual(errors, [])
+        svg, _ = build(model)
+        self.assertIn('data-encoding-id="enc"', svg)
+        self.assertGreaterEqual(svg.count('fill="#dbeafe"'), 2)
+
+    def test_geometry_and_quantitative_data_source_failures(self):
+        model = valid_fixture()
+        model["entities"][0].update({"x": 1, "y": 1, "width": 50, "height": 50})
+        model["encodings"][0]["data_ref"] = "L1"
+        model["encodings"][0]["source_refs"] = ["L1"]
+        errors, _ = validate(model)
+        self.assertTrue(any("assigned panel" in error for error in errors))
+        self.assertTrue(any("locator with a data field" in error for error in errors))
+
+    def test_targeted_svg_edit_success_and_failure(self):
+        model = valid_fixture()
+        svg, _ = build(model)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "source.svg"
+            output = root / "edited.svg"
+            operations = root / "operations.json"
+            source.write_text(svg, encoding="utf-8")
+            before = hashlib.sha256(source.read_bytes()).hexdigest()
+            operations.write_text(json.dumps({"operations": [{"op": "replace_text", "target_id": "label-e1", "text": "合成实体", "max_width": 100, "max_height": 60, "source_refs": ["L1"], "reason": "synthetic source-bound label correction"}]}), encoding="utf-8")
+            report = edit(source, operations, output)
+            self.assertEqual(report["status"], "ok")
+            self.assertEqual(hashlib.sha256(source.read_bytes()).hexdigest(), before)
+            self.assertIn("合成实体", output.read_text(encoding="utf-8"))
+            missing = root / "missing.json"
+            failed = root / "failed.svg"
+            operations.write_text(json.dumps({"operations": [{"op": "set_attributes", "target_id": "not-there", "attributes": {"x": 2}, "reason": "synthetic failure"}]}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "not found"):
+                edit(source, operations, failed)
+            self.assertFalse(failed.exists())
+
 
 class ResultTests(unittest.TestCase):
     def result(self, status="complete"):
@@ -95,6 +174,23 @@ class ResultTests(unittest.TestCase):
     def test_partial_requires_uncertainty(self):
         errors, _ = self.run_check(self.result("partial"))
         self.assertTrue(any("explain limits" in e for e in errors))
+
+    def test_current_export_success_and_stale_hash_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in ("figure.svg", "figure.pdf", "figure.png"):
+                (root / name).write_bytes(("synthetic-" + name).encode("utf-8"))
+            def digest(name):
+                return hashlib.sha256((root / name).read_bytes()).hexdigest()
+            log = {"source": {"path": "figure.svg", "sha256": digest("figure.svg")},
+                   "artifacts": [{"path": "figure.pdf", "kind": "pdf", "sha256": digest("figure.pdf")},
+                                 {"path": "figure.png", "kind": "png", "sha256": digest("figure.png")}],
+                   "visual_inspection": {"status": "reviewed", "reviewer": "synthetic-test"}}
+            (root / "render-log.json").write_text(json.dumps(log), encoding="utf-8")
+            self.assertEqual(check_current_export(root), [])
+            (root / "figure.svg").write_text("changed after render", encoding="utf-8")
+            errors = check_current_export(root)
+            self.assertTrue(any("source hash is stale" in error for error in errors))
 
 
 if __name__ == "__main__":

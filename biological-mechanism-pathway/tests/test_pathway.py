@@ -16,7 +16,7 @@ import build_pathway
 import edit_svg
 import validate_common
 import validate_pathway
-from svg_common import fit_text, segment_hits_rectangle, shape_boundary
+from svg_common import fit_text, rectangle_overlap_count, segment_hits_rectangle, shape_boundary
 
 
 def fixture():
@@ -76,6 +76,12 @@ class PathwayBuilderTests(unittest.TestCase):
         self.assertEqual(warnings, [])
         self.assertTrue(check_svg(fixture(), svg).ok)
         self.assertEqual(svg, build_pathway.build(build_pathway.parse(fixture()))[0])
+
+    def test_packaged_synthetic_example_rebuilds_exactly(self):
+        raw = json.loads((ROOT / "examples" / "synthetic-spec.json").read_text(encoding="utf-8"))
+        svg, warnings = build_pathway.build(build_pathway.parse(raw))
+        self.assertEqual(warnings, [])
+        self.assertEqual(svg, (ROOT / "examples" / "synthetic.svg").read_text(encoding="utf-8"))
 
     def test_directed_relation_cannot_be_undirected(self):
         raw = fixture()
@@ -170,6 +176,18 @@ class PathwayBuilderTests(unittest.TestCase):
         self.assertIn("stroke-dasharray", ET.tostring(legend, encoding="unicode"))
         self.assertTrue(check_svg(raw, svg).ok)
 
+    def test_node_overlap_warning_touching_and_hexagon_midpoints(self):
+        raw = fixture()
+        raw["edges"] = []
+        raw["nodes"][1]["x"] = 100
+        svg, warnings = build_pathway.build(build_pathway.parse(raw))
+        self.assertTrue(any("node bounding-box overlap" in warning for warning in warnings))
+        raw["nodes"][1]["x"] = 170
+        self.assertEqual(rectangle_overlap_count(build_pathway.parse(raw)["nodes"]), 0)
+        node = {"x": 0, "y": 0, "width": 100, "height": 60}
+        self.assertEqual(shape_boundary(node, (150, 30), "hexagon"), (100, 30))
+        self.assertEqual(shape_boundary(node, (-50, 30), "hexagon"), (0, 30))
+
     def test_strict_cli_writes_partial_svg_and_returns_failure(self):
         raw = fixture()
         raw["footnotes"] = ["Synthetic uncertainty note " + str(index) for index in range(20)]
@@ -260,6 +278,22 @@ class PathwayDeliveryTests(unittest.TestCase):
             validate_common.check_png(png, lambda *args: checks.append(args))
             validate_common.check_pdf(pdf, lambda *args: checks.append(args))
             self.assertFalse(any(item[1] for item in checks), checks)
+
+    def test_source_preserving_svg_without_spec_gets_generic_checks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "edited.svg"
+            path.write_text('<svg xmlns="http://www.w3.org/2000/svg"><g id="node-a" data-evidence="S1"><text>A</text></g></svg>', encoding="utf-8")
+            report = validate_pathway.Report()
+            ids = validate_pathway.check_svg(path, report)
+            self.assertTrue(report.ok, report.checks)
+            self.assertEqual(ids, {"node-a"})
+            path.write_text('<svg xmlns="http://www.w3.org/2000/svg"><text id="a">A</text><text id="a">B</text><image href="external.png"/></svg>', encoding="utf-8")
+            report = validate_pathway.Report()
+            validate_pathway.check_svg(path, report)
+            self.assertFalse(report.ok)
+            failed = {check["name"] for check in report.checks if check["status"] == "fail"}
+            self.assertIn("svg_unique_ids", failed)
+            self.assertIn("svg_self_contained", failed)
 
     def test_complete_delivery_and_stale_export_failure(self):
         with tempfile.TemporaryDirectory() as directory:

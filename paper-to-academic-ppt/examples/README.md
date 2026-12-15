@@ -1,0 +1,25 @@
+# Reusable synthetic example (not an official case or answer)
+
+`make_synthetic.py` generates a short synthetic source, a real bitmap, a zero-slide target template, a two-slide starting deck with notes, `case.json`, `deck.json`, build/edit/adapt plans, and an observed-context record. All values are arbitrary interface fixtures; the scientific-looking statements must never be reused as evidence.
+
+```bash
+python examples/make_synthetic.py /app/work/synthetic
+python scripts/contract_guard.py scaffold --case /app/work/synthetic/case.json --result /app/work/synthetic/result.partial.json
+python scripts/validate_deck.py /app/work/synthetic/deck.json --assets-root /app/work/synthetic
+python scripts/build_deck.py /app/work/synthetic/deck.json --template /app/work/synthetic/synthetic-template.pptx --output /app/work/synthetic/presentation.pptx --evidence /app/work/synthetic/evidence.csv --build-report /app/work/synthetic/build.json
+python scripts/audit_pptx.py /app/work/synthetic/presentation.pptx --spec /app/work/synthetic/deck.json --assets-root /app/work/synthetic --report /app/work/synthetic/audit.json
+```
+
+For a real native export, use a new empty version directory and discovered tools:
+
+```bash
+python scripts/render_workflow.py export --pptx /app/work/synthetic/presentation.pptx --output-dir /app/work/synthetic/rendered --report /app/work/synthetic/rendered/render.json
+```
+
+After actually viewing every PNG, write an inspection JSON with one record per slide containing `slide_number`, `status` (`pass`, `repaired`, or `issues`), `findings`, `observer`, `observation`, `inspected_at`, `pptx_sha256`, and `png_sha256` from the render report. Then run:
+
+```bash
+python scripts/render_workflow.py verify --pptx /app/work/synthetic/presentation.pptx --pdf /app/work/synthetic/rendered/presentation.pdf --png-dir /app/work/synthetic/rendered/previews --inspection /app/work/inspection.json --require-inspection --report /app/work/synthetic/rendered/final-check.json
+```
+
+Wrap real commands with `run_observer.py run --log ... --stage ... --context /app/work/synthetic/observation-context.json -- <command>` to record wall time, exit status, and artifact hashes. `summarize` calculates deltas only for matching context fingerprints and explicit observed metric files; it does not calculate official scores.

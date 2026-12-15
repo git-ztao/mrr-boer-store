@@ -19,7 +19,7 @@
 }
 ```
 
-`paper.title`, `paper.citation`, audience background/needs, positive duration, and positive slide count are required. Do not invent metadata. `references` contains objects with unique `id`, `full_citation`, `source_refs`, and optional actual `doi`/`url`. At least one reference is required and the paper citation should have a corresponding entry.
+`paper.title`, `paper.citation`, audience background/needs, positive duration, and positive slide count are required. Do not invent metadata. `references` contains objects with unique `id`, `full_citation`, `source_refs`, and optional actual `doi`/`url`. At least one reference is required and the paper citation should have a corresponding entry. When validation/build receives `--assets-root` (or the builder's spec directory), every declared source path must exist and any declared SHA-256 must match the actual bytes.
 
 ## Slides
 
@@ -58,9 +58,9 @@ Uncertainty records have `id`, `kind`, `description`, `impact`, optional `affect
 
 ## Builder behavior and evidence CSV
 
-For new decks, `build_deck.py` adds slides using the selected actual layout. A template with existing slides is rejected as ambiguous; use it as a starting deck only when the task truly requests adaptation. For adaptation, every output slide maps one-to-one to an existing source slide, slide count must match, and the builder does not reorder/delete source slides.
+For new decks, `build_deck.py` adds slides using the selected actual layout. A template with existing slides is rejected as ambiguous; use it as a starting deck only when the task truly requests adaptation. For adaptation, every output slide maps one-to-one to an existing source slide, slide count must match, and the builder does not reorder/delete source slides. Mapping records may be authored in a different order, but the build report and evidence CSV use physical output slide positions and preserve `plan_slide` to make that distinction auditable.
 
-The builder places claim and bullets in a native body text frame, figures as native picture shapes, citations in a small native text box, and notes in native notes. It preserves other starting-deck objects where possible. Figure boxes are aspect-preserving before any declared crop; captions receive deterministic fitted height and alternative text. The builder routes the body around visual columns, disables automatic font shrinking, sets explicit fitted sizes, and fails on unreadable overflow or object collisions. `citation_box` resolves footer/citation conflicts without covering objects. Repeated adaptation replaces only its own managed figure/caption/citation objects. It writes a CSV with slide/element/source locator rows for claims, bullets, figures, citations, limitations, and notes.
+The builder places claim and bullets in a native body text frame, figures as native picture shapes, citations in a small native text box, and notes in native notes. It preserves other starting-deck objects where possible. Figure boxes are aspect-preserving before any declared crop; captions receive deterministic fitted height and alternative text. The builder routes the body around visual columns, disables automatic font shrinking, sets explicit fitted sizes, and fails on unreadable overflow, body/citation overlap, out-of-slide geometry, or object collisions. `citation_box` resolves footer/citation conflicts without covering objects. Repeated adaptation replaces only its own managed figure/caption/citation objects. It writes a CSV with slide/element/source locator rows for claims, bullets, figures, citations, limitations, and notes.
 
 ## Beyond automated checks
 

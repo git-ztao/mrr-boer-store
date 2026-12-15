@@ -34,7 +34,7 @@ The installed skill root is normally `/skills/weekly-skill`; resolve resources r
 2. **Preserve an edit.** For existing editable art, copy it to `/app/work`, change only requested objects, and retain unrelated IDs, labels, geometry, groups, style, and source bytes where practical. Use `scripts/edit_svg.py` for sparse leaf-text/attribute edits and its JSON change/hash report; never overwrite the original. Builder-generated art should instead be changed in its spec and deterministically rebuilt. Do not redraw an entire figure merely because a label edit was requested. A PDF/PNG alone is not an editable source; disclose reconstruction limits.
 3. **Make the evidence ledger.** List every scientific entity, attribute, value/unit, relation, group boundary, visual encoding, and required annotation. Each item gets a stable ID and source locator. Separate explicit facts, calculations allowed by the task, layout decisions, and unresolved interpretations. No unsupported gene names, concentrations, times, units, or causal links.
 4. **Choose graphic semantics.** Use containers for containment, separate siblings for parallel items, directed connectors for direction/causation/sequence, and distinct endpoints for inhibition or uncertainty. Do not turn inclusion into a flow arrow or an ambiguous noun list into a network. Preserve relative scale only when supported; otherwise label diagrams “not to scale.”
-5. **Build deterministically.** Create a JSON specification and run `scripts/build_schematic.py --strict`, or edit existing SVG directly with stable IDs. Choose explicit ports/`via` for important routing; automatic orthogonal routing avoids node obstacles and tries deterministic port pairs. Fitted text is an estimate, not a substitute for font/render inspection. Treat every warning as unresolved: adjust canvas, labels, ports, or annotation space and rerun. Data-driven labels or legends must map exactly to their source categories and values.
+5. **Build deterministically.** Create a JSON specification and run `scripts/build_schematic.py --strict`, or edit existing SVG directly with stable IDs. Choose explicit ports/`via` for important routing; automatic orthogonal routing avoids node obstacles and tries deterministic port pairs. Fitted text is an estimate, not a substitute for font/render inspection. Treat every warning as unresolved: adjust canvas, labels, node bounds, ports, or annotation space and rerun. Positive-area node overlaps, proper edge crossings, unrelated-node crossings, overlong edge labels, and annotation collisions are warned explicitly. Data-driven labels or legends must map exactly to their source categories and values.
 6. **Render and inspect.** Export the exact current SVG to PDF and PNG using requested dimensions, DPI, color settings, and fonts; add EPS/TIFF or other target formats when requested. Inspect the rendered previews for clipping, overlap, accidental crossings, wrong endpoints, tiny text, missing glyphs, and legend mismatch. Fix the source/spec and rerender; never patch only the preview.
 7. **Finalize provenance.** Record source version, spec/artwork hashes, every manual/scientific/style/export change, renderer command/version, font availability/embedding observations, dimensions/DPI/color checks, unresolved uncertainties, and any required human confirmation. Each PDF/PNG export record must include `path`, `renderer`, `version`, `command`, current `source_sha256`, and output `sha256`; the validator recomputes both hashes.
 
@@ -74,11 +74,14 @@ For a source-preserving edit without a builder spec, omit optional `--spec`. Run
 
 ## Minimal invocation — illustrative only, not a formal result
 
+A reusable synthetic input and its explicitly illustrative editable SVG are in `examples/synthetic-spec.json` and `examples/synthetic.svg`; see `examples/README.md`. They are not official answers or completed case outputs.
+
 ```bash
 SKILL_ROOT=/skills/weekly-skill
 python "$SKILL_ROOT/scripts/build_schematic.py" \
-  --spec /app/work/schematic-spec.json --output /app/output/schematic.svg --strict
-# Keep the exact final rebuild input as /app/output/schematic-spec.json.
+  --spec "$SKILL_ROOT/examples/synthetic-spec.json" --output /app/output/schematic.svg --strict
+# For a real case, use its derived spec and keep the exact final rebuild input
+# as /app/output/schematic-spec.json.
 ```
 
 For a sparse edit to existing SVG, the illustrative operation input is `[{"id":"label-1","text":"source-supported replacement","reason":"requested correction","source_ids":["src-1"],"actor":"agent"}]`; the illustrative outputs are an edited SVG and edit report:
@@ -90,6 +93,10 @@ python "$SKILL_ROOT/scripts/edit_svg.py" \
 ```
 
 These inputs must be derived from the current case and contain real source IDs. The commands illustrate only the interfaces; they are not prepared answers or official test outputs. `edit_svg.py` rejects duplicate/missing IDs, stable-ID replacement, and implicit edits to text with child markup; edit a leaf `<text>` or rebuild from spec instead.
+
+## Observed records, not gain claims
+
+Builder stdout reports actual node/edge/warning counts; edit reports record actual source/output hashes and changed objects; validation reports actual checks. Record elapsed time, manual edit items, and rebuild/rerender counts only when observed under identical input, canvas, and export settings. These are reproducibility records, not a claimed quality/efficiency gain over a baseline Agent; the platform supplies any comparison.
 
 ## Limitations
 

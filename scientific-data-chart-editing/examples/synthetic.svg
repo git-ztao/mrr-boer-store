@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="650" viewBox="0 0 1000 650" role="img">
+<title id="chart-title">Synthetic grouped bar chart</title>
+<metadata id="chart-provenance">{&quot;chart_type&quot;:&quot;bar&quot;,&quot;data_file&quot;:&quot;synthetic-data.csv&quot;,&quot;data_sha256&quot;:&quot;10cf5b8ea2376c53b6f0e0e68f6c1b59151897d446b008751e9ed0d72529d59e&quot;,&quot;error_field&quot;:&quot;provided_se&quot;,&quot;mapping_version&quot;:2,&quot;series_field&quot;:&quot;treatment&quot;,&quot;source_row_semantics&quot;:&quot;1-based physical CSV start line; quoted newlines retained&quot;,&quot;synthetic&quot;:true,&quot;text_layout&quot;:&quot;deterministic estimated character widths; rendered font inspection required&quot;,&quot;x_field&quot;:&quot;condition&quot;,&quot;y_field&quot;:&quot;response&quot;}</metadata>
+<rect id="background" x="0" y="0" width="100%" height="100%" fill="#ffffff"/>
+<g id="layer-title" font-family="Arial, Helvetica, sans-serif" fill="#111111">
+<text id="title-text" x="500" y="40" font-size="20" data-text-fit="estimated" text-anchor="middle" font-weight="bold">
+<tspan x="500" dy="0">Syntheticgroupedbarchart</tspan>
+</text>
+</g>
+<g id="layer-legend" font-family="Arial, Helvetica, sans-serif" fill="#111111">
+<g id="legend-series-0" data-series="A">
+<rect x="20" y="54.8" width="14" height="14" fill="#4878a8"/>
+<text x="40" y="65.6" font-size="12.8" data-text-fit="estimated">
+<tspan x="40" dy="0">A</tspan>
+</text>
+</g>
+<g id="legend-series-1" data-series="B">
+<rect x="127" y="54.8" width="14" height="14" fill="#ee854a"/>
+<text x="147" y="65.6" font-size="12.8" data-text-fit="estimated">
+<tspan x="147" dy="0">B</tspan>
+</text>
+</g>
+<text id="error-label" x="20" y="95.12" font-size="11.52" data-text-fit="estimated">
+<tspan x="20" dy="0">Errorbars:source-suppliedSEinthissyntheticinput;nostatisticwascalculated</tspan>
+</text>
+</g>
+<g id="layer-axes" fill="none" stroke="#222222" stroke-width="1">
+<line id="axis-x" x1="87.5104" y1="555.984" x2="980" y2="555.984"/>
+<line id="axis-y" x1="87.5104" y1="104.624" x2="87.5104" y2="555.984"/>
+</g>
+<g id="layer-ticks" font-family="Arial, Helvetica, sans-serif" fill="#222222">
+<g id="tick-y-0"><line x1="82.5104" y1="555.984" x2="87.5104" y2="555.984" stroke="#222222"/>
+<text x="78.5104" y="560.352" text-anchor="end" font-size="12.48">0</text></g>
+<g id="tick-y-1"><line x1="82.5104" y1="465.712" x2="87.5104" y2="465.712" stroke="#222222"/>
+<text x="78.5104" y="470.08" text-anchor="end" font-size="12.48">0.54</text></g>
+<g id="tick-y-2"><line x1="82.5104" y1="375.44" x2="87.5104" y2="375.44" stroke="#222222"/>
+<text x="78.5104" y="379.808" text-anchor="end" font-size="12.48">1.08</text></g>
+<g id="tick-y-3"><line x1="82.5104" y1="285.168" x2="87.5104" y2="285.168" stroke="#222222"/>
+<text x="78.5104" y="289.536" text-anchor="end" font-size="12.48">1.62</text></g>
+<g id="tick-y-4"><line x1="82.5104" y1="194.896" x2="87.5104" y2="194.896" stroke="#222222"/>
+<text x="78.5104" y="199.264" text-anchor="end" font-size="12.48">2.16</text></g>
+<g id="tick-y-5"><line x1="82.5104" y1="104.624" x2="87.5104" y2="104.624" stroke="#222222"/>
+<text x="78.5104" y="108.992" text-anchor="end" font-size="12.48">2.7</text></g>
+<text id="tick-x-category-0" x="310.6328" y="568.464" font-size="12.48" data-text-fit="estimated" text-anchor="middle">
+<tspan x="310.6328" dy="0">Control</tspan>
+</text>
+<text id="tick-x-category-1" x="756.8776" y="568.464" font-size="12.48" data-text-fit="estimated" text-anchor="middle">
+<tspan x="756.8776" dy="0">Treatment</tspan>
+</text>
+</g>
+<g id="layer-labels" font-family="Arial, Helvetica, sans-serif" fill="#111111">
+<text id="axis-x-label" x="500" y="595.76" font-size="16" data-text-fit="estimated" text-anchor="middle">
+<tspan x="500" dy="0">Syntheticcondition</tspan>
+</text>
+<text id="axis-y-label" x="0" y="0" font-size="16" data-text-fit="estimated" text-anchor="middle" transform="translate(32.8 330.304) rotate(-90)">
+<tspan x="0" dy="0">Syntheticresponse(arbitraryunit)</tspan>
+</text>
+</g>
+<g id="layer-lines" fill="none" stroke-width="2">
+</g>
+<g id="layer-marks">
+<g id="mark-r2" data-source-row="2" data-source-end-row="2" data-source-sha256="10cf5b8ea2376c53b6f0e0e68f6c1b59151897d446b008751e9ed0d72529d59e" data-x-field="condition" data-y-field="response" data-x="Control" data-y="1.25" data-y-raw="1.25" data-series="A" data-series-field="treatment" data-error-field="provided_se" data-error="0.10000000000000001" data-error-raw="0.10">
+<rect x="149.984672" y="347.021037" width="160.648128" height="208.962963" fill="#4878a8" stroke="#333333" stroke-width="0.5"/>
+<path d="M 230.308736 330.304 L 230.308736 363.738074 M 226.308736 330.304 L 234.308736 330.304 M 226.308736 363.738074 L 234.308736 363.738074" fill="none" stroke="#222222" stroke-width="1"/>
+</g>
+<g id="mark-r3" data-source-row="3" data-source-end-row="3" data-source-sha256="10cf5b8ea2376c53b6f0e0e68f6c1b59151897d446b008751e9ed0d72529d59e" data-x-field="condition" data-y-field="response" data-x="Control" data-y="1.5" data-y-raw="1.50" data-series="B" data-series-field="treatment" data-error-field="provided_se" data-error="0.14999999999999999" data-error-raw="0.15">
+<rect x="310.6328" y="305.228444" width="160.648128" height="250.755556" fill="#ee854a" stroke="#333333" stroke-width="0.5"/>
+<path d="M 390.956864 280.152889 L 390.956864 330.304 M 386.956864 280.152889 L 394.956864 280.152889 M 386.956864 330.304 L 394.956864 330.304" fill="none" stroke="#222222" stroke-width="1"/>
+</g>
+<g id="mark-r4" data-source-row="4" data-source-end-row="4" data-source-sha256="10cf5b8ea2376c53b6f0e0e68f6c1b59151897d446b008751e9ed0d72529d59e" data-x-field="condition" data-y-field="response" data-x="Treatment" data-y="2.5" data-y-raw="2.50" data-series="A" data-series-field="treatment" data-error-field="provided_se" data-error="0.20000000000000001" data-error-raw="0.20">
+<rect x="596.229472" y="138.058074" width="160.648128" height="417.925926" fill="#4878a8" stroke="#333333" stroke-width="0.5"/>
+<path d="M 676.553536 104.624 L 676.553536 171.492148 M 672.553536 104.624 L 680.553536 104.624 M 672.553536 171.492148 L 680.553536 171.492148" fill="none" stroke="#222222" stroke-width="1"/>
+</g>
+<g id="mark-r5" data-source-row="5" data-source-end-row="5" data-source-sha256="10cf5b8ea2376c53b6f0e0e68f6c1b59151897d446b008751e9ed0d72529d59e" data-x-field="condition" data-y-field="response" data-x="Treatment" data-y="2" data-y-raw="2.00" data-series="B" data-series-field="treatment" data-error-field="provided_se" data-error="0.12" data-error-raw="0.12">
+<rect x="756.8776" y="221.643259" width="160.648128" height="334.340741" fill="#ee854a" stroke="#333333" stroke-width="0.5"/>
+<path d="M 837.201664 201.582815 L 837.201664 241.703704 M 833.201664 201.582815 L 841.201664 201.582815 M 833.201664 241.703704 L 841.201664 241.703704" fill="none" stroke="#222222" stroke-width="1"/>
+</g>
+</g>
+<g id="layer-footnotes" font-family="Arial, Helvetica, sans-serif" fill="#444444">
+<text id="footnote-0" x="20" y="623.76" font-size="11.2" data-text-fit="estimated">
+<tspan x="20" dy="0">Syntheticinterfaceillustration;valuesarenotobservationsoraformalcaseresult.</tspan>
+</text>
+</g>
+</svg>

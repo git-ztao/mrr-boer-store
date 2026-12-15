@@ -1,0 +1,23 @@
+{
+  "chart_type": "bar",
+  "title": "Synthetic grouped bar chart",
+  "x_field": "condition",
+  "y_field": "response",
+  "series_field": "treatment",
+  "error_field": "provided_se",
+  "error_label": "source-supplied SE in this synthetic input; no statistic was calculated",
+  "source_id": "synthetic-data",
+  "x_type": "category",
+  "categories": ["Control", "Treatment"],
+  "series": [
+    {"name": "A", "color": "#4878a8"},
+    {"name": "B", "color": "#ee854a"}
+  ],
+  "x_label": "Synthetic condition",
+  "y_label": "Synthetic response (arbitrary unit)",
+  "width": 1000,
+  "height": 650,
+  "font_size": 16,
+  "metadata": {"synthetic": true},
+  "footnotes": ["Synthetic interface illustration; values are not observations or a formal case result."]
+}

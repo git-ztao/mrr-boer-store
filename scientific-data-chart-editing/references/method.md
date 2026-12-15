@@ -1,10 +1,10 @@
 # Source-value chart method
 
-This method implements the contest workorder `source_value_chart`. Its central invariant is that every data mark can be traced to an actual row and field and every source row admitted to the chart has a corresponding mark. Scientific judgment remains native/LLM review; export validity alone is not scientific correctness.
+This method implements the contest workorder `source_value_chart`. Its central invariant is that every admitted data record can be traced to an actual physical row and field and every such record has exactly one reconciled mark. Scientific judgment remains native/LLM review; export validity alone is not scientific correctness.
 
 ## 1. Data inventory and mapping ledger
 
-Never edit the original source table. Record each source with `id`, `path`, `sha256`, `bytes`, `version` (if actually available), parser/tool version, sheet/table, headers, and row-count observations. For CSV, use UTF-8 (a BOM is accepted), actual header names, and physical source-row numbers: header is line 1, first data row is line 2. For spreadsheets, also record sheet and cell/range; for databases or JSON, record stable keys and array indices.
+Never edit the original source table. Record each source with `id`, `path`, `sha256`, `bytes`, `version` (if actually available), parser/tool version, sheet/table, headers, and row-count observations. For the bundled CSV builder, use UTF-8 with an optional BOM and actual header names. `source_row`/`source_end_row` are 1-based physical lines. A one-line header puts the first data record at line 2, but quoted multiline headers/records are handled by the CSV parser rather than by a fixed line assumption. Blank and ragged records are rejected so rows cannot be silently renumbered.
 
 For every mark, store:
 
@@ -13,21 +13,22 @@ For every mark, store:
   "mark_id":"mark-r2",
   "source_id":"data-1",
   "source_row":2,
+  "source_end_row":2,
   "x":{"field":"condition","value":"control"},
-  "y":{"field":"response","value":1.25},
+  "y":{"field":"response","value":"1.25","parsed":1.25},
   "series":{"field":"treatment","value":"A"},
-  "error":{"field":"provided_se","value":0.1,"meaning":"source-supplied SE"},
+  "error":{"field":"provided_se","value":"0.1","parsed":0.1,"meaning":"source-supplied SE"},
   "source_sha256":"observed digest"
 }
 ```
 
-The example field names and values illustrate structure only; do not reuse them as case data. `data-mapping.json` should contain `sources`, `marks`, `annotations`, `changes`, and `exports`. Each annotation needs its own source locator and before/after record when edited. Keep source values verbatim in the ledger in addition to parsed numeric values so unit/rounding changes remain auditable.
+The example names and values illustrate structure only; do not reuse them as case data. `data-mapping.json` contains `sources`, `marks`, `annotations`, `changes`, `exports`, and observed `counters`. `build_chart.py --mapping ...` creates the initial ledger automatically from the exact current CSV. Add actual source locators for titles, axis units, significance, sample sizes, and notes in `annotations`; do not treat an empty array as annotation review. Keep source values verbatim in addition to parsed numeric values so rounding and unit changes remain auditable.
 
 ## 2. Scope: map supplied results, do not choose statistics
 
-Preserve the distinction between raw values, means, counts, model estimates, SD, SE, CI, and supplied significance annotations. Use the task-provided values and labels. Do not decide which statistical test is appropriate, compute a new p-value, infer sample size, convert between SD/SE/CI, or aggregate raw observations unless the task explicitly requests a deterministic transformation and supplies the rule. If an error bar's meaning is absent, keep its source field but label the meaning as unresolved rather than calling it SE or CI.
+Preserve the distinction between raw values, means, counts, model estimates, SD, SE, CI, and supplied significance annotations. Use task-provided values and labels. Do not decide which statistical test is appropriate, compute a new p-value, infer sample size, convert between SD/SE/CI, or aggregate raw observations unless the task explicitly requests a deterministic transformation and supplies the rule. Duplicate bar category/series records are rejected rather than silently aggregated. If an error bar's meaning is absent, keep its source field but mark the meaning unresolved rather than calling it SE or CI; the builder requires an explicit `error_label`.
 
-Likewise, significance brackets, sample-size labels, and figure-note statements need source support. An asterisk copied without its supplied definition is incomplete. No visual pattern should be promoted into a scientific conclusion.
+Significance brackets, sample-size labels, and figure-note statements need source support. An asterisk copied without its supplied definition is incomplete. No visual pattern should be promoted into a scientific conclusion.
 
 ## 3. Encoding and annotation checks
 
@@ -37,11 +38,11 @@ Check the following before styling:
 - **Fields:** x, y, grouping/series, panel, error, and annotation columns are not swapped.
 - **Values:** numeric parsing is finite; no silent rounding before geometry; source categories are not coerced to numbers accidentally.
 - **Units/scale:** labels carry actual units and scale; axis range includes required marks/errors; no unreported truncation or transformation. Bar charts include a meaningful zero baseline unless the task explicitly specifies otherwise and discloses it.
-- **Legend:** one entry per displayed series, exact spelling/order/color/marker/line-style correspondence, and no extra categories.
-- **Errors:** symmetric builder errors come only from the named supplied field and are nonnegative. Asymmetric errors require a tool/specification that records lower and upper source fields independently.
+- **Legend:** one entry per displayed source series, exact spelling/order/color correspondence, and no extra configured categories or series. The builder rejects unused explicit entries.
+- **Errors:** symmetric builder errors come only from the named supplied field and are nonnegative. Asymmetric errors require another implementation that records lower and upper source fields independently.
 - **Annotations:** supplied significance, sample size, panel letters, captions, and units agree with their sources.
 
-Colors, markers, and line styles should remain distinguishable in grayscale where relevant. Meaningful visual encodings need legends; decorative styling must not imply an unsupported category or quantity.
+Colors, markers, and line styles should remain distinguishable in grayscale where relevant. The basic builder assigns colors but does not automatically assign redundant marker shapes/dash styles; add and validate these in another editable implementation when needed. Meaningful visual encodings need legends; decorative styling must not imply an unsupported category or quantity.
 
 ## 4. Deterministic builder interface
 
@@ -50,59 +51,85 @@ Colors, markers, and line styles should remain distinguishable in grayscale wher
 ```text
 {
   "chart_type":"bar|line|scatter",
-  "title":"...",
+  "title":"visible source-supported title",
   "x_field":"actual header", "y_field":"actual numeric header",
   "series_field":"optional actual header",
   "error_field":"optional actual nonnegative numeric header",
+  "error_label":"exact supplied meaning, required with error_field",
+  "source_id":"stable ledger ID; default data-1",
   "x_type":"category|number",
-  "categories":["optional explicit source category order"],
-  "series":[{"name":"exact source series", "color":"#4878a8"}],
+  "categories":["explicit source category order; no unused entries"],
+  "series":[{"name":"exact observed source series", "color":"#4878a8"}],
+  "line_order":"source|x",
+  "max_category_lines":3,
   "x_label":"label with actual unit", "y_label":"label with actual unit",
   "x_min":null, "x_max":null, "y_min":null, "y_max":null,
   "width":1000, "height":650,
   "font_family":"Arial, Helvetica, sans-serif", "font_size":16,
-  "error_label":"exact supplied meaning, if error_field is used",
+  "marker_radius":4.5, "line_width":2,
+  "background":"#ffffff", "axis_color":"#222222",
   "metadata":{"case_id":"runtime ID", "source_ids":["data-1"]},
   "footnotes":["source-supported notes"]
 }
 ```
 
-`bar` requires categorical x. `line` and `scatter` accept categorical or numeric x. The y axis is linear. Series and categories use first-appearance order unless explicit arrays are supplied. All CSV rows are included; the builder rejects empty/non-finite x/y values, missing columns, unknown series/categories, negative errors, and invalid ranges rather than silently dropping data.
+`bar` requires categorical x. `line` and `scatter` accept categorical or numeric x. Both axes are linear. Series and categories use first-appearance order unless explicit arrays are supplied; explicit entries must exactly cover observed values. All CSV records are included. The builder rejects empty/non-finite x/y values, missing columns, unknown/unused series/categories, duplicate bar cells, negative errors, invalid ranges, and clipped baselines/error extents.
 
-The SVG has:
+`line_order=source` connects each series in physical source-record order. `line_order=x` uses stable x order with source row as the tiebreaker; this is a deterministic presentation choice, not an inferred scientific ordering. Tick values are six deterministic linear interpolations formatted with `.6g`, not a claim about optimal statistical presentation.
 
-- `mark-r<CSV line>` groups with `data-source-row`, `data-x-field`, `data-y-field`, `data-x`, `data-y`, `data-series`, and optional `data-error-field`/`data-error` attributes;
-- editable SVG text for title, axis labels, ticks, categories, legend, error meaning, and notes;
-- stable layer and mark IDs, vector bars/points/lines/error bars, and embedded metadata containing source SHA-256 and the mapping specification.
+Text and layout behavior:
 
-The builder does not perform descriptive or inferential statistics. Tick locations are deterministic linear interpolations, not a claim about optimal statistical presentation. Visual inspection is still required for label overlap and final-size legibility.
+- title, legend entries, error meaning, axis labels, category ticks, and footnotes remain editable SVG text;
+- word/CJK wrapping uses deterministic estimated character widths;
+- legend entries flow into rows, category labels wrap within their slots, and all annotation blocks are reserved before plot bounds are computed;
+- impossible text/plot constraints fail with an actionable error instead of clipping; `--strict` also returns nonzero for estimated font-shrink warnings after retaining the SVG;
+- actual renderer font/glyph inspection is still required because the builder does not use font metrics.
+
+The SVG has `mark-r<physical start line>` groups with `data-source-row`, `data-source-end-row`, current `data-source-sha256`, field names, verbatim x/y values, parsed y/error values, series, and vector bar/point/error geometry. Line polylines record ordered source rows. Embedded metadata contains mapping version, current CSV SHA-256, and mapping fields. `--mapping` emits observed source-row/mark/series counters and the initial bidirectional ledger.
 
 ## 5. Source-preserving edits
 
-Hash and copy the original editable file. Inventory object IDs and text before changing it. Record each edit as `object_id`, `field`, `before`, `after`, `reason`, `source_ids`, and actor. Style-only edits must not change mark coordinates, field mapping, series membership, units, or annotation meaning. Data updates require rebuilding geometry from the actual new source version and updating every affected mapping and legend entry.
+Hash and copy the original editable file. Inventory object IDs and text before changing it. Record each edit as `object_id`, `field`, `before`, `after`, `reason`, `source_ids`, and actor (`human` only for an observed human action). Style-only edits must not change mark coordinates, field mapping, series membership, units, or annotation meaning. Data updates require rebuilding geometry from the actual new source version and updating every affected mapping and legend entry.
 
-Do not replace editable text/marks with a screenshot or outlined font. If only PDF/PNG is available, disclose that the editable result is a reconstruction and enumerate unrecovered layers/fonts/data mappings. Preserve unrelated objects and verify this with before/after inventories.
+`scripts/edit_svg.py --source original.svg --operations edits.json --output edited.svg --report edit-report.json` applies sparse UTF-8 source-span edits rather than serializing the whole XML tree. Operations are a non-empty array (or `{"operations":[...]}`) containing either `{"id":"...","text":"..."}` or `{"id":"...","attribute":"fill","value":"..."}`; attribute removal uses `"remove":true`. It preserves unrelated bytes, escapes XML, writes atomically, refuses source=output, duplicate/missing IDs, duplicate/overlapping edits, stable-ID replacement, and implicit replacement of text containing child markup. Use a leaf `<text>` target or rebuild from the builder spec. The report records source/output SHA-256 and structured before/after changes.
 
-## 6. Rendering and export verification
+Do not replace editable text/marks with a screenshot or outlined font. If only PDF/PNG is available, disclose that the editable result is a reconstruction and enumerate unrecovered layers/fonts/data mappings. After editing, compare object inventories and rerun mapping/geometry checks. The bundled complete validator expects the builder spec and current CSV; an unrelated external SVG needs equivalent custom mapping evidence rather than a false claim of coverage.
 
-Use an actually available renderer and record its command/version, exact source/output hashes, physical dimensions, requested DPI, color/background options, and font settings. Never assume CairoSVG, Inkscape, Office, or a particular font is installed. Render both PDF and PNG from the current SVG and inspect them.
+## 6. Real rendering and export records
 
-Basic checks can establish PNG signature/dimensions and PDF header/EOF only. They do **not** prove DPI metadata, CMYK/RGB mode, font embedding, page geometry, text extraction, transparency, or publication compliance. Use available PDF/font/image tools for those checks and record actual observations. Missing fonts, glyph boxes, bitmap substitution, clipping, or incorrect panels require correction in source followed by rerendering.
+`scripts/render_chart.py` selects CairoSVG first in auto mode when importable, otherwise Inkscape; explicit selection is supported. It observes the renderer version and runs the real renderer without a shell. A custom command is available for another actual renderer:
+
+```bash
+python scripts/render_chart.py \
+  --svg /app/output/chart.svg --pdf /app/output/chart.pdf --png /app/output/chart.png \
+  --provenance /app/output/data-mapping.json --report /app/output/export-report.json \
+  --renderer auto --dpi 300
+```
+
+Custom mode requires `--command` with `{input}`, `{output}`, `{format}`, `{dpi}`, `{width}`, and/or `{height}` placeholders plus an actually observed `--renderer-version`. The wrapper does not install tools. PNG dimensions can be explicitly requested with `--png-width`/`--png-height`.
+
+Before rendering, stale PDF/PNG success records are removed. Each output is rendered to a temporary file, structurally checked, accepted only if the SVG hash remains current, atomically moved into place, and recorded with `path`, `renderer`, `version`, exact `command`, `source_sha256`, output `sha256`, requested DPI, and observed PNG pixel dimensions. A partial renderer failure retains any independently successful current export and its record, records the other failure, and returns nonzero. The export report contains actual success/failure counters.
+
+Use additional actual tools for requested physical size, DPI metadata, font availability/embedding, page geometry, color mode, and transparency. Requested DPI and pixel dimensions alone do not prove journal compliance. Never rename one format into another.
 
 ## 7. Validation and provenance limits
 
 `validate_chart.py` checks:
 
-1. exact `case_id` and presence of all discoverable original `output_contract` fields;
-2. parseable editable SVG without an embedded raster substitute;
-3. exactly one mark per admitted CSV source row and exact x/y/series/error mapping against that row/specification;
-4. source/change provenance structure;
-5. basic real PNG/PDF integrity.
+1. exact `case_id`, all discoverable original `output_contract` fields and declared JSON types, and honest status;
+2. parseable self-contained editable SVG, unique IDs, and no embedded raster substitute;
+3. current CSV hash/mapping metadata and exactly one mark per physical source record;
+4. verbatim and parsed x/y/series/error values against current source/specification;
+5. every bar rectangle, point circle, error path, and line polyline against shared deterministic source-value geometry;
+6. visible title/axis/category/note layout, legend series/order/colors, and current bidirectional provenance coverage;
+7. current PDF/PNG export hashes, PNG chunk boundaries/CRC/IEND, PDF final startxref/EOF structure, and rejection of `complete` when any check fails.
 
-It cannot prove that the selected fields answer the scientific question, that supplied statistics are valid, that source provenance claims are true, or that the chart looks correct. Review those separately. If the chart intentionally omits rows under an explicit case rule, do not force them through this one-to-one validator: generate a disclosed admitted-row mapping and adapt the check transparently rather than hiding omissions.
+It cannot prove that selected fields answer the scientific question, that supplied statistics are valid, that a citation supports an annotation, that text is visually legible in the chosen font, or that an export meets journal requirements. Review those separately. If the case explicitly omits records, create a disclosed admitted-row source/mapping and adapt validation transparently rather than hiding omissions or forcing them through the all-record validator.
 
-## 8. Result and failure discipline
+## 8. Result, failure, and observed-work records
 
-Start `result.json` from the actual contract, preserving every key and expected type. Include exact `case_id`, artifact paths, source references, uncertainties, changes, and honest `complete`/`partial`/`failed` state in the contract-designated fields (or permitted additional fields). A style success does not make a data-mapping failure complete.
+Start `result.json` from the actual contract, preserving every key and expected type. Include exact `case_id`, artifact paths, source references, uncertainties, changes, and honest `complete`/`partial`/`failed` state in the contract-designated fields (or permitted additional fields). A style success does not make a mapping failure complete.
 
 Treat missing data, conflicting sources, invalid values, missing fonts, and export failures as distinct conditions. Save partial mapping/specification/source artifacts early. Never conceal a failure by clearing a field, renaming a file extension, inventing a value, or claiming an unobserved check or score.
+
+Builder counters, renderer attempts, validation checks, actual elapsed time, observed manual edit items, and rebuild/rerender counts may be recorded when measured. Same-input/version/export parameters are required for a fair comparison. These local observations are not a claimed baseline quality or efficiency gain; the platform supplies any comparative evaluation.

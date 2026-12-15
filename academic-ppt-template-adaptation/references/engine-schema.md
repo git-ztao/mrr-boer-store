@@ -20,8 +20,9 @@ Illustrative plan only:
       "layout": "Title and Content",
       "title": "Source-backed page claim",
       "body": ["First evidence item", "Second evidence item"],
+      "body_box_inches": [0.7, 1.5, 5.8, 4.0],
       "body_fit": {"max_pt": 20, "min_pt": 16, "on_overflow": "fail"},
-      "images": [{"path": "/app/work/actual-figure.png", "placeholder": "body:1"}],
+      "images": [{"path": "/app/work/actual-figure.png", "box_inches": [7, 1.5, 5.5, 4], "alt_text": "Actual source figure label and scope"}],
       "notes": "Actual delivery notes and caveat.",
       "evidence_ids": ["c01"]
     }
@@ -32,7 +33,9 @@ Illustrative plan only:
 }
 ```
 
-Do not use a body placeholder and an image in that same placeholder in one plan: allocate distinct containers or use `box_inches`. Layout integer selectors are zero-based; names must match exactly and uniquely. `title` maps to title/center-title, `body` to body/object, and `picture`/`pic` to picture placeholders. A picture placed by placeholder uses that placeholder's geometry but is a separate editable picture object, and the empty placeholder is removed and logged. `box_inches` is `[left, top, width, height]`. Only proportional `contain` is supported; source bitmap data are unchanged and no crop is introduced. Missing title/body placeholders produce logged editable-textbox fallbacks when `allow_fallback` is true; set it false to fail instead. If `min_pt` is omitted it equals `max_pt`, so the fitter does not invent a smaller readability threshold; with no explicit fit controls and a passing estimate, inherited template font sizing is left intact.
+Do not use a body placeholder and an image in that same placeholder in one plan: allocate distinct containers or use `box_inches`. Layout integer selectors are nonnegative and zero-based; names must match exactly and uniquely. `title` maps to title/center-title, `body` to body/object, and `picture`/`pic` to picture placeholders. Optional `title_box_inches` and `body_box_inches` explicitly resize those objects after layout selection; use them to reserve non-overlapping evidence regions. A picture placed by placeholder uses that placeholder's geometry but is a separate editable picture object, and the empty placeholder is removed and logged. `box_inches` is `[left, top, width, height]`; all values must be finite. Only proportional `contain` is supported; source bitmap data are unchanged and no crop is introduced. The builder rejects fitted-image collisions with populated objects and duplicate picture names; optional `alt_text` is written to the picture's nonvisual description. Missing title/body placeholders produce logged editable-textbox fallbacks when `allow_fallback` is true; set it false to fail instead. If `min_pt` is omitted it equals `max_pt`, so the fitter does not invent a smaller readability threshold; with no explicit fit controls and a passing estimate, inherited template font sizing is left intact.
+
+If the template already contains slides, build fails by default rather than silently deleting them. After inspecting the samples, a true source-backed rebuild may set `remove_template_slides: true` and a nonempty `template_slide_reason`; the removal and reason are logged. Use `edit` or `adapt` for an actual starting deck whose slides/content must be preserved.
 
 ## Local edit
 
@@ -45,7 +48,7 @@ python scripts/pptx_engine.py edit --source /input/resources/actual-start.pptx -
   "operations": [
     {"op": "replace_text", "slide": 1, "shape": "Title 1", "text": "Exact revised title"},
     {"op": "fit_text", "slide": 1, "shape": "Content Placeholder 2", "max_pt": 20, "min_pt": 16, "on_overflow": "fail"},
-    {"op": "add_image", "slide": 1, "path": "/app/work/actual-figure.png", "box_inches": [6.5, 1.5, 5.5, 4.0], "name": "Figure 1"},
+    {"op": "add_image", "slide": 1, "path": "/app/work/actual-figure.png", "box_inches": [6.5, 1.5, 5.5, 4.0], "name": "Figure 1", "alt_text": "Original Figure 1; preserve caption and units"},
     {"op": "set_notes", "slide": 1, "text": "Actual speaker notes."},
     {"op": "move_shape", "slide": 2, "shape": "Picture 3", "box_inches": [1, 1.5, 5, 3]},
     {"op": "remove_shape", "slide": 2, "shape": "Obsolete textbox"}
@@ -53,7 +56,7 @@ python scripts/pptx_engine.py edit --source /input/resources/actual-start.pptx -
 }
 ```
 
-`shape` is a unique exact object name or numeric ID, never fuzzy text matching. `replace_text` replaces paragraphs in only the selected text object and retains its first-run/paragraph formatting template; inline mixed-run formatting is not retained and must be reviewed. Add `fit` plus optional `box_inches` to fit immediately after replacement. Inherited geometry needs `box_inches` for fitting. `add_image` creates a real picture and media relationship. `set_notes` edits an existing notes body or creates standard notes support parts with the installed library. `remove_shape` handles top-level objects only and deliberately retains possibly shared media relationships.
+`shape` is a unique exact object name or numeric ID, never fuzzy text matching. `replace_text` replaces paragraphs in only the selected text object and retains its first-run/paragraph formatting template; inline mixed-run formatting is not retained and must be reviewed. Add `fit` plus optional `box_inches` to fit immediately after replacement. Inherited geometry needs `box_inches` for fitting. `add_image` creates a real picture and media relationship, rejects duplicate object names, and supports optional `alt_text`. `set_notes` edits an existing notes body or creates standard notes support parts with the installed library. `remove_shape` handles top-level objects only and deliberately retains possibly shared media relationships.
 
 ## Template adaptation
 
@@ -81,8 +84,14 @@ python scripts/pptx_engine.py adapt --source /input/resources/actual-start.pptx 
 }
 ```
 
-Alternatively provide `layout` in each slide entry instead of `default_layout`. Adaptation starts from the source package, imports the selected target layout/master/theme dependency graph with collision-free part names, updates each slide's layout relationship, and adds the imported master to the presentation. It does not rebuild source slides, so charts, embedded workbooks, animations, notes, media, and unsupported source XML survive unless a selected operation changes them. Existing source masters remain as unused package resources where applicable. `resize_geometry` defaults true and scales explicit top-level boxes to target slide dimensions; group children stay intact under the scaled outer transform. Set it false when dimensions already match or independent repositioning is preferred.
+Alternatively provide `layout` in each slide entry instead of `default_layout`. Adaptation starts from the source package, imports the selected target layout/master/theme dependency graph with collision-free part names, updates each slide's layout relationship, and adds the imported master to the presentation. It does not rebuild source slides, so charts, embedded workbooks, animations, notes, media, and unsupported source XML survive unless a selected operation changes them. Existing source masters remain as unused package resources where applicable. `resize_geometry` defaults true and scales explicit top-level boxes to target slide dimensions; whole groups are uniformly contained so nested pictures and other grouped content inherit a uniform outer transform while their child coordinate systems remain intact. Every top-level picture, including one not listed in `images`, is also uniformly contained within its scaled box so cross-aspect migration cannot stretch it. Set `resize_geometry` false when dimensions already match or independent repositioning is preferred.
 
 Placeholder assignment changes the selected object's `p:ph` semantics and, for non-pictures, removes explicit geometry to inherit the target placeholder. Optional `clear_formatting` removes direct size/typeface/color while retaining emphasis and content. Image `placeholder` uses actual target geometry and proportional contain; `clear_crop` defaults false so source cropping is not silently changed. `fit_text` uses geometry from a preceding assignment when available, then explicit source geometry; `box_inches` overrides both for estimation only.
 
-The generated deviation file marks every slide `uninspected` (or `partial` for static geometry findings), never `pass`; actual rendering and visual review are still required. Change logs list changed, unchanged, added, and removed package parts plus input/output hashes. A nonzero exit leaves no selected output PPTX on validation/constraint failure; inspect the failure change log and audit.
+The generated deviation file marks every slide `uninspected` (or `partial` for static geometry findings), never `pass`; actual rendering and visual review are still required. Change logs list changed, unchanged, added, and removed package parts plus input/output hashes. A nonzero exit leaves no selected output PPTX on validation/constraint failure; inspect the failure change log and audit. JSON plans reject duplicate keys and non-finite numbers; packages with duplicate ZIP member names are rejected. The audit also rejects duplicate numeric shape IDs even when their names differ.
+
+## Actual export, inspection, and observed efficiency
+
+Use `scripts/render_workflow.py export` on the selected PPTX with a fresh `--output-dir` and `--report`. It invokes an actually available LibreOffice/`soffice` and `pdftoppm`, saves process logs and elapsed times, checks PPTX/PDF/PNG counts, and hashes every result. Page counting uses installed `pdfinfo` or `pypdf`; absence is an explicit failure. The command never marks visual quality as approved. After actually viewing all final PNGs, bind per-slide observations to current PPTX/PNG hashes and run `render_workflow.py verify --require-inspection`; stale, missing, or blank observations fail.
+
+Use `scripts/run_observer.py run --log /app/work/run-log.json --stage build --context /app/work/observed-context.json --artifact /app/work/versions/v001.pptx -- python scripts/pptx_engine.py ...` to measure actual wall time and exit status without hiding console output. The 900-second wall budget and supplied observed-request total (maximum 64) gate wrapped commands; model-request accounting remains platform/caller observed input via `--request-count`, never guessed. `summarize` supports `--baseline-log`, `--quality`, and `--baseline-quality`; comparisons require identical canonical context fingerprints and metric keys, and output raw current-minus-baseline deltas rather than an official score or assumed improvement direction. See `examples/README.md` for executable synthetic assets and commands.

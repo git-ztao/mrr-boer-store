@@ -1,0 +1,58 @@
+{
+  "case_id": "synthetic-minimal-example",
+  "sources": [
+    {
+      "id": "S1",
+      "path": "examples/source.txt",
+      "sha256": "dfa4a5f3c5a2808b212edc2cc6c19ee63ee30622c6d7bd9f1730025fab278d7f",
+      "locators": {
+        "L1": {"page": 1, "section": "Synthetic", "excerpt": "The bounded synthetic conclusion is that the legend and entity share one declared value under the synthetic condition."}
+      }
+    },
+    {
+      "id": "S2",
+      "path": "examples/source-data.csv",
+      "sha256": "103f2cb5836c2a02395a09fce08a7e76eafc41ab4a764b690a560ae3f28529bd",
+      "locators": {
+        "D1": {"data": "rows 2-3, columns group/value_arbitrary_units", "excerpt": "low,1; high,2"}
+      }
+    }
+  ],
+  "message": {
+    "text": "SYNTHETIC: one legend entry drives a traceable entity mark.",
+    "source_refs": ["L1"],
+    "qualifiers": [{"text": "interface example only; not a research finding", "source_refs": ["L1"]}]
+  },
+  "canvas": {"width": 1200, "height": 700, "background": "#ffffff", "title": "Synthetic graphical-abstract interface"},
+  "panels": [
+    {"id": "q", "role": "question", "order": 1, "title": "Question", "claim": "Can the mark remain traceable?", "source_refs": ["L1"], "x": 20, "y": 165, "width": 270, "height": 380},
+    {"id": "m", "role": "method", "order": 2, "title": "Method", "claim": "Map sample A to sample B", "source_refs": ["L1"], "x": 310, "y": 165, "width": 270, "height": 380},
+    {"id": "r", "role": "result", "order": 3, "title": "Result", "claim": "The low category uses the declared entry", "source_refs": ["D1"], "x": 600, "y": 165, "width": 270, "height": 380},
+    {"id": "c", "role": "conclusion", "order": 4, "title": "Conclusion", "claim": "Entity and legend stay linked", "source_refs": ["L1"], "x": 890, "y": 165, "width": 270, "height": 380}
+  ],
+  "entities": [
+    {"id": "e1", "label": "合成样本 A", "kind": "sample", "panel_id": "m", "source_refs": ["L1"], "x": 330, "y": 320, "width": 210, "height": 90,
+     "encoding": {"encoding_id": "enc", "value": "low"}},
+    {"id": "e2", "label": "Sample B", "kind": "sample", "panel_id": "r", "source_refs": ["L1"], "x": 630, "y": 320, "width": 210, "height": 90}
+  ],
+  "relations": [
+    {"id": "rel", "from": "e1", "to": "e2", "panel_id": "r", "relation_type": "comparison", "direction": "forward", "label": "synthetic comparison", "source_refs": ["L1"]}
+  ],
+  "encodings": [
+    {"id": "enc", "panel_id": "m", "channel": "color", "data_ref": "D1", "source_refs": ["D1"], "legend_id": "leg",
+     "scale": "categorical", "domain": ["low", "high"], "unit": "arbitrary units"}
+  ],
+  "legends": [
+    {"id": "leg", "label": "Synthetic category", "unit": "arbitrary units", "x": 35, "y": 590, "width": 500,
+     "entries": [
+       {"value": "low", "label": "low = 1", "color": "#dbeafe", "shape": "rect"},
+       {"value": "high", "label": "high = 2", "color": "#176b87", "shape": "diamond"}
+     ]}
+  ],
+  "assets": [
+    {"id": "source-asset", "path": "asset.svg", "kind": "vector", "source_refs": ["L1"],
+     "sha256": "bb2cc29461de12cea2f1e2625b661767ba8ff1f5a4ce90e117ebf7ac87168ab7", "x": 55, "y": 320, "width": 200, "height": 110}
+  ],
+  "uncertainties": [],
+  "changes": []
+}

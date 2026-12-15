@@ -1,0 +1,52 @@
+{
+  "schema_version": "1.0",
+  "case_id": "synthetic-minimal-example",
+  "qa_path": "qa_map.json",
+  "brief": {
+    "audience": "synthetic reviewers",
+    "goal": "exercise the narrative-to-editable-deck interface",
+    "duration_seconds": 120,
+    "slide_count": 2,
+    "assumptions": ["All content is synthetic and demonstrates only the executable interface."]
+  },
+  "default_layout": "Two Content",
+  "min_font_pt": 14,
+  "on_overflow": "fail",
+  "pages": [
+    {
+      "page_id": "p01",
+      "slide_number": 1,
+      "role": "opening",
+      "primary_claim": "Synthetic opening claim",
+      "evidence_strength": "direct",
+      "source_locators": [{"source_id": "S1", "path": "examples/source.txt", "locator": "page 1, paragraph 1"}],
+      "visual_source_ids": ["synthetic-image"],
+      "visible_support": ["Synthetic visible support", "The bitmap is a reusable interface asset, not evidence."],
+      "body_placeholder": "body:1",
+      "images": [{"path": "synthetic-image.png", "box_inches": [5.3, 1.7, 4.2, 4.4], "name": "Synthetic source image", "fit": "contain"}],
+      "title_fit": {"max_pt": 28, "min_pt": 18, "on_overflow": "fail"},
+      "body_fit": {"max_pt": 20, "min_pt": 14, "on_overflow": "fail"},
+      "transition": "The bounded synthetic close follows the opening.",
+      "notes": "Explain that this opening is synthetic and identify the audience and interface goal.",
+      "seconds": 50,
+      "question_ids": []
+    },
+    {
+      "page_id": "p02",
+      "slide_number": 2,
+      "role": "close",
+      "primary_claim": "Synthetic bounded conclusion",
+      "evidence_strength": "limited",
+      "source_locators": [{"source_id": "S1", "path": "examples/source.txt", "locator": "page 2, paragraph 1"}],
+      "visual_source_ids": [],
+      "visible_support": ["Limited to this synthetic interface example", "No generalizability is established."],
+      "body_placeholder": "body:1",
+      "title_fit": {"max_pt": 28, "min_pt": 18, "on_overflow": "fail"},
+      "body_fit": {"max_pt": 20, "min_pt": 14, "on_overflow": "fail"},
+      "transition": "",
+      "notes": "State the bounded conclusion and its limitation without extending the synthetic evidence.",
+      "seconds": 70,
+      "question_ids": ["Q1"]
+    }
+  ]
+}

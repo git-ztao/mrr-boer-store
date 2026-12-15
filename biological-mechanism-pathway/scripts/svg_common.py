@@ -148,8 +148,8 @@ def shape_boundary(node, toward, shape="rect"):
         scale = 1 / (abs(dx) / rx + abs(dy) / ry)
         return cx + dx * scale, cy + dy * scale
     if shape == "hexagon":
-        vertices = [(x + w * .2, y), (x + w * .8, y), (x + w, y + h),
-                    (x + w * .8, y + h), (x + w * .2, y + h), (x, y + h)]
+        vertices = [(x + w * .2, y), (x + w * .8, y), (x + w, y + h / 2),
+                    (x + w * .8, y + h), (x + w * .2, y + h), (x, y + h / 2)]
         return _polygon_boundary(vertices, (cx, cy), (dx, dy))
     if shape == "rounded":
         radius = min(10, rx, ry)
@@ -375,6 +375,20 @@ def edge_label_position(points, offset=10):
     if ny > 0 or (abs(ny) < 1e-9 and nx > 0):
         nx, ny = -nx, -ny
     return (a[0] + b[0]) / 2 + nx * offset, (a[1] + b[1]) / 2 + ny * offset, length
+
+
+def rectangle_overlap_count(nodes):
+    """Count positive-area node bounding-box overlaps; touching edges are allowed."""
+    count = 0
+    for first in range(len(nodes)):
+        a = nodes[first]
+        for second in range(first + 1, len(nodes)):
+            b = nodes[second]
+            overlap_width = min(a["x"] + a["width"], b["x"] + b["width"]) - max(a["x"], b["x"])
+            overlap_height = min(a["y"] + a["height"], b["y"] + b["height"]) - max(a["y"], b["y"])
+            if overlap_width > 1e-7 and overlap_height > 1e-7:
+                count += 1
+    return count
 
 
 def crossing_count(paths):

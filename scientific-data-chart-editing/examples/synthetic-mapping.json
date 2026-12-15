@@ -1,0 +1,143 @@
+{
+  "mapping_version": 2,
+  "sources": [
+    {
+      "id": "synthetic-data",
+      "path": "examples/synthetic-data.csv",
+      "sha256": "10cf5b8ea2376c53b6f0e0e68f6c1b59151897d446b008751e9ed0d72529d59e",
+      "bytes": 125,
+      "encoding": "UTF-8 with optional BOM",
+      "csv_dialect": "excel",
+      "headers": [
+        "condition",
+        "response",
+        "treatment",
+        "provided_se"
+      ],
+      "data_records": 4,
+      "row_semantics": "1-based physical start/end lines; header may contain quoted newlines"
+    }
+  ],
+  "marks": [
+    {
+      "mark_id": "mark-r2",
+      "source_id": "synthetic-data",
+      "source_row": 2,
+      "source_end_row": 2,
+      "x": {
+        "field": "condition",
+        "value": "Control"
+      },
+      "y": {
+        "field": "response",
+        "value": "1.25",
+        "parsed": 1.25
+      },
+      "series": {
+        "field": "treatment",
+        "value": "A"
+      },
+      "error": {
+        "field": "provided_se",
+        "value": "0.10",
+        "parsed": 0.1,
+        "meaning": "source-supplied SE in this synthetic input; no statistic was calculated"
+      },
+      "source_sha256": "10cf5b8ea2376c53b6f0e0e68f6c1b59151897d446b008751e9ed0d72529d59e"
+    },
+    {
+      "mark_id": "mark-r3",
+      "source_id": "synthetic-data",
+      "source_row": 3,
+      "source_end_row": 3,
+      "x": {
+        "field": "condition",
+        "value": "Control"
+      },
+      "y": {
+        "field": "response",
+        "value": "1.50",
+        "parsed": 1.5
+      },
+      "series": {
+        "field": "treatment",
+        "value": "B"
+      },
+      "error": {
+        "field": "provided_se",
+        "value": "0.15",
+        "parsed": 0.15,
+        "meaning": "source-supplied SE in this synthetic input; no statistic was calculated"
+      },
+      "source_sha256": "10cf5b8ea2376c53b6f0e0e68f6c1b59151897d446b008751e9ed0d72529d59e"
+    },
+    {
+      "mark_id": "mark-r4",
+      "source_id": "synthetic-data",
+      "source_row": 4,
+      "source_end_row": 4,
+      "x": {
+        "field": "condition",
+        "value": "Treatment"
+      },
+      "y": {
+        "field": "response",
+        "value": "2.50",
+        "parsed": 2.5
+      },
+      "series": {
+        "field": "treatment",
+        "value": "A"
+      },
+      "error": {
+        "field": "provided_se",
+        "value": "0.20",
+        "parsed": 0.2,
+        "meaning": "source-supplied SE in this synthetic input; no statistic was calculated"
+      },
+      "source_sha256": "10cf5b8ea2376c53b6f0e0e68f6c1b59151897d446b008751e9ed0d72529d59e"
+    },
+    {
+      "mark_id": "mark-r5",
+      "source_id": "synthetic-data",
+      "source_row": 5,
+      "source_end_row": 5,
+      "x": {
+        "field": "condition",
+        "value": "Treatment"
+      },
+      "y": {
+        "field": "response",
+        "value": "2.00",
+        "parsed": 2.0
+      },
+      "series": {
+        "field": "treatment",
+        "value": "B"
+      },
+      "error": {
+        "field": "provided_se",
+        "value": "0.12",
+        "parsed": 0.12,
+        "meaning": "source-supplied SE in this synthetic input; no statistic was calculated"
+      },
+      "source_sha256": "10cf5b8ea2376c53b6f0e0e68f6c1b59151897d446b008751e9ed0d72529d59e"
+    }
+  ],
+  "annotations": [],
+  "changes": [
+    {
+      "object_id": "chart",
+      "field": "created",
+      "before": null,
+      "after": "chart.svg",
+      "reason": "deterministic build from the recorded source hash"
+    }
+  ],
+  "exports": [],
+  "counters": {
+    "source_rows": 4,
+    "marks": 4,
+    "series": 2
+  }
+}

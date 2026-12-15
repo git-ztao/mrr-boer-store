@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import difflib
+import hashlib
 import json
 import math
 import re
@@ -80,6 +81,16 @@ def validate(spec, assets_root=None, spec_dir=None):
             errors.append(f"{path}.sha256: expected lowercase SHA-256")
         if not str(source.get("path", "")).strip():
             errors.append(f"{path}.path: actual source path required")
+        elif assets_root is not None:
+            source_path = Path(source["path"])
+            if not source_path.is_absolute():
+                source_path = Path(assets_root) / source_path
+            if not source_path.is_file():
+                errors.append(f"{path}.path: source file not found: {source_path}")
+            elif source.get("sha256"):
+                observed = hashlib.sha256(source_path.read_bytes()).hexdigest()
+                if observed != source["sha256"]:
+                    errors.append(f"{path}.sha256: does not match actual source file")
         locators = source.get("locators", {})
         if not isinstance(locators, dict):
             errors.append(f"{path}.locators: object required")
@@ -103,7 +114,9 @@ def validate(spec, assets_root=None, spec_dir=None):
             errors.append(f"{path}.source_refs: list required")
             return
         for ref in values:
-            if ref not in valid_refs:
+            if not isinstance(ref, str) or not ref:
+                errors.append(f"{path}.source_refs: entries must be nonempty strings")
+            elif ref not in valid_refs:
                 errors.append(f"{path}.source_refs: unknown {ref!r}")
 
     paper = spec.get("paper")
@@ -317,7 +330,7 @@ def validate(spec, assets_root=None, spec_dir=None):
             errors.append("source_slide: one-to-one mapping required; duplicates found")
         if is_int(slide_count) and any(x > slide_count for x in source_slides):
             errors.append("source_slide: exceeds fixed slide count")
-    if isinstance(duration, (int, float)) and not isinstance(duration, bool) and seconds_total > duration * 60:
+    if isinstance(duration, (int, float)) and not isinstance(duration, bool) and math.isfinite(duration) and seconds_total > duration * 60:
         errors.append("slides.seconds: allocated time exceeds duration_minutes")
     elif seconds_total == 0:
         warnings.append("slides.seconds: add rehearsal timing for every slide")

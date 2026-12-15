@@ -1,0 +1,15 @@
+{
+  "schema_version": "1.0",
+  "questions": [
+    {
+      "question_id": "Q1",
+      "question": "Does this synthetic example establish a general scientific conclusion?",
+      "why_likely": "Reviewers need to distinguish an executable interface fixture from scientific evidence.",
+      "bounded_answer_points": ["No. The supplied material explicitly limits the conclusion to this synthetic interface example."],
+      "source_locators": [{"source_id": "S1", "path": "examples/source.txt", "locator": "page 2, paragraph 2"}],
+      "main_page_ids": ["p02"],
+      "backup_page_ids": [],
+      "unknowns": ["No scientific effectiveness or audience-quality claim is measured by this fixture."]
+    }
+  ]
+}

@@ -109,8 +109,9 @@ def fit_text(text, max_width, max_height, base_size, min_size, line_height=1.2):
 
 
 def text_lines(x, y, lines, size, css="label", anchor="start", extra=""):
+    weight = ' font-weight="bold"' if "title" in css.split() else ""
     out = [f'<text x="{fnum(x)}" y="{fnum(y)}" class="{css}" text-anchor="{anchor}" '
-           f'font-size="{fnum(size)}" data-font-size="{fnum(size)}"{extra}>']
+           f'font-family="sans-serif" fill="#17212b"{weight} font-size="{fnum(size)}" data-font-size="{fnum(size)}"{extra}>']
     for i, line in enumerate(lines):
         dy = "0" if i == 0 else f"{fnum(size * 1.2)}"
         out.append(f'<tspan x="{fnum(x)}" dy="{dy}">{esc(line)}</tspan>')
@@ -222,7 +223,12 @@ def simplify_path(points):
 def route_edge(start, end, owners, nodes, width, height, waypoints=None):
     """Route on a deterministic orthogonal visibility grid around unrelated nodes."""
     if waypoints is not None:
-        return simplify_path([start] + [(num(p["x"], 0), num(p["y"], 0)) for p in waypoints] + [end])
+        points = simplify_path([start] + [(num(p["x"], 0), num(p["y"], 0)) for p in waypoints] + [end])
+        obstacles = [rect for key, rect in nodes.items() if key not in owners]
+        for a, b in zip(points, points[1:]):
+            if any(_segment_blocked(a, b, rect, 0) for rect in obstacles):
+                raise ValueError(f"explicit route intersects an unrelated node: {a} -> {b}; adjust waypoints")
+        return points
     if start == end:
         x, y = start
         return [start, (min(width - 10, x + 55), max(10, y - 55)),
@@ -262,7 +268,7 @@ def route_edge(start, end, owners, nodes, width, height, waypoints=None):
                 vertices[b].append(a)
     for point in (start, end):
         if point not in vertices:
-            return [start, end]
+            raise ValueError(f"route endpoint is inside an obstacle or outside the routing grid: {point}")
     # State includes incoming direction so bends carry a deterministic penalty.
     queue = [(0.0, 0.0, 0, start[0], start[1], -1)]
     best = {(start, -1): 0.0}
@@ -367,13 +373,14 @@ def build(model):
         if status != "confirmed":
             label = (label + " " if label else "") + f"[{status}]"
         out.append(f'<g id="connection-{esc(edge["id"])}" data-medium="{esc(medium)}" data-status="{esc(status)}" data-routing="{"explicit" if edge.get("waypoints") is not None else "auto"}">')
-        out.append(f'<path class="edge {status}" d="{path_d(points)}" stroke="{COLORS[medium]}"{start_marker} marker-end="url(#arrow-{medium})"/>')
+        dash = ' stroke-dasharray="8 5"' if status == "inferred" else ' stroke-dasharray="3 4"' if status == "uncertain" else ""
+        out.append(f'<path class="edge {status}" d="{path_d(points)}" fill="none" stroke="{COLORS[medium]}" stroke-width="2.2" stroke-linejoin="round"{dash}{start_marker} marker-end="url(#arrow-{medium})"/>')
         if label:
             lx, ly = path_label_position(points)
             lx = max(30, min(width - 30, lx))
             ly = max(20, min(height - 20, ly))
             lines, size = fit_text(label, min(240, width - 40), 70, 13, 9)
-            out.append(text_lines(lx, ly, lines, size, "small edge-label", "middle"))
+            out.append(text_lines(lx, ly, lines, size, "small edge-label", "middle", ' style="paint-order:stroke;stroke:#fff;stroke-width:4;stroke-linejoin:round"'))
         out.append('</g>')
     for stage in model.get("stages", []):
         for dep in stage.get("depends_on", []):
@@ -382,7 +389,7 @@ def build(model):
             start = endpoint({"component_id": dep}, stage["id"], nodes, ports)
             end = endpoint({"component_id": stage["id"]}, dep, nodes, ports)
             points = route_edge(start, end, {dep, stage["id"]}, nodes, width, height)
-            out.append(f'<g id="dependency-{esc(dep)}-{esc(stage["id"])}" data-kind="roadmap-dependency"><path class="edge" d="{path_d(points)}" stroke="{COLORS["information"]}" stroke-dasharray="10 5" marker-end="url(#arrow-information)"/></g>')
+            out.append(f'<g id="dependency-{esc(dep)}-{esc(stage["id"])}" data-kind="roadmap-dependency"><path class="edge" d="{path_d(points)}" fill="none" stroke="{COLORS["information"]}" stroke-width="2.2" stroke-linejoin="round" stroke-dasharray="10 5" marker-end="url(#arrow-information)"/></g>')
     out.append('</g>')
 
     for collection in ("components", "stages", "controls"):
@@ -419,7 +426,9 @@ def build(model):
                 raise ValueError(f"node {item['id']!r} content cannot fit at readable sizes; enlarge the node or shorten/split content")
             label_lines, detail_lines, label_size, detail_size = fitted
             out.append(f'<g id="{esc(item["id"])}" data-source-refs="{esc(",".join(item.get("source_refs", [])))}">')
-            out.append(f'<rect class="{css}" x="{fnum(x)}" y="{fnum(y)}" width="{fnum(w)}" height="{fnum(h)}" rx="8"/>')
+            fills = {"box": ("#f7fafc", "#34495e", "1.6"), "stage": ("#f2f7ee", "#476b3a", "1.6"), "control": ("#fff8e8", "#8b5e00", "1.4")}
+            fill, stroke, stroke_width = fills[css]
+            out.append(f'<rect class="{css}" x="{fnum(x)}" y="{fnum(y)}" width="{fnum(w)}" height="{fnum(h)}" rx="8" fill="{fill}" stroke="{stroke}" stroke-width="{stroke_width}"/>')
             baseline = y + PADDING + label_size
             out.append(text_lines(x + PADDING, baseline, label_lines, label_size, "label"))
             if detail_lines:
@@ -439,7 +448,8 @@ def build(model):
         targets = [cid for cid in step.get("component_ids", []) if cid in nodes]
         if targets:
             nx, ny, _, _, _ = nodes[targets[0]]
-            x, y = nx + 10, ny + 10
+            # Keep the operation badge outside the label's first-line box.
+            x, y = (nx + 12, ny - 16) if ny >= 30 else (max(14, nx - 16), ny + 12)
         else:
             x, y = num(step.get("x"), 25), num(step.get("y"), 70 + 32 * step.get("order", 0))
         out.append(f'<g id="{esc(step["id"])}" data-order="{step.get("order")}"><circle cx="{fnum(x)}" cy="{fnum(y)}" r="12" fill="#17212b"/><text x="{fnum(x)}" y="{fnum(y + 5)}" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#fff">{step.get("order")}</text><title>{esc(step.get("label", ""))}</title>')

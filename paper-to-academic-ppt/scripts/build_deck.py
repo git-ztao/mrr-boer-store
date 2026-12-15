@@ -34,7 +34,7 @@ def resolve_asset(spec_dir, value):
 
 def select_layout(prs, value):
     if is_int(value):
-        if value >= len(prs.slide_layouts):
+        if value < 0 or value >= len(prs.slide_layouts):
             raise ValueError(f"layout index {value} is out of range")
         return prs.slide_layouts[value]
     matches = [layout for layout in prs.slide_layouts if layout.name == value]
@@ -176,8 +176,12 @@ def remove_managed(slide):
 
 
 def evidence_rows(spec):
+    adaptation = bool(spec["slides"]) and "source_slide" in spec["slides"][0]
     for slide in spec["slides"]:
-        base = [slide["number"], slide["id"]]
+        # Adaptation preserves physical source-slide order. Report the actual output
+        # position, not the order in which the mapping records were authored.
+        output_number = slide["source_slide"] if adaptation else slide["number"]
+        base = [output_number, slide["id"]]
         claim = slide["claim"]
         yield base + ["claim", slide["id"] + ":claim", claim["text"], ";".join(claim["source_refs"]), "", ""]
         for bullet in slide.get("bullets", []):
@@ -233,8 +237,9 @@ def route_body(initial, figures):
 
 def protected_shapes(slide, exclude):
     result = []
+    excluded_elements = {id(shape._element) for shape in exclude}
     for shape in slide.shapes:
-        if shape in exclude:
+        if id(shape._element) in excluded_elements:
             continue
         if shape.has_text_frame and not shape.text.strip() and shape.is_placeholder:
             continue
@@ -353,6 +358,8 @@ def build(args):
             citation_box = (0.55, prs.slide_height / EMU_PER_INCH - 0.55,
                             prs.slide_width / EMU_PER_INCH - 1.1, 0.35)
         _inside_canvas(citation_box, prs, f'citations for {slide_spec["id"]}')
+        if overlaps(citation_box, body_box):
+            raise ValueError(f"citation box for {slide_spec['id']} overlaps the body; set citation_box/body_box")
         collisions = [name for name, other in protected_shapes(slide, (title, shape)) if overlaps(citation_box, other)]
         if collisions:
             raise ValueError(f"citation box for {slide_spec['id']} overlaps existing/new objects {collisions}; set citation_box")
@@ -360,7 +367,8 @@ def build(args):
         citation.name = f'Citations {slide_spec["id"]}'
         citation_size = set_single_text(citation, citation_text, 9, 9, Pt)
         notes_mode = set_notes(slide, slide_spec["notes"]["text"])
-        layout_records.append({"slide": slide_spec["number"], "id": slide_spec["id"],
+        layout_records.append({"slide": slide_spec.get("source_slide") if adaptation else slide_spec["number"],
+                               "plan_slide": slide_spec["number"], "id": slide_spec["id"],
                                "source_slide": slide_spec.get("source_slide"),
                                "layout": slide.slide_layout.name, "notes_mode": notes_mode,
                                "title_mode": title_mode, "body_mode": body_mode,

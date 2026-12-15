@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0",
+  "case_id": "synthetic-minimal-example",
+  "pages": [
+    {
+      "page_id": "p01",
+      "claim": "Synthetic opening claim",
+      "source_locators": [{"source_id": "S1", "path": "examples/source.txt", "locator": "page 1, paragraph 1"}],
+      "visual_transformation": "The decoded synthetic bitmap is proportionally contained without crop; it is not scientific evidence."
+    },
+    {
+      "page_id": "p02",
+      "claim": "Synthetic bounded conclusion",
+      "source_locators": [{"source_id": "S1", "path": "examples/source.txt", "locator": "page 2, paragraph 1"}],
+      "visual_transformation": "The source-bounded claim and its limitation are editable text; no new chart or data are created."
+    }
+  ]
+}

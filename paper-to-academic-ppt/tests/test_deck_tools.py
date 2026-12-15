@@ -380,6 +380,8 @@ class DeckToolTests(unittest.TestCase):
         self.write_spec(spec)
         report = build_deck.build(self.build_args(template=None, starting_deck=starting))
         self.assertEqual("starting_deck", report["source_mode"])
+        self.assertEqual([(2, 1), (1, 2)],
+                         [(item["slide"], item["plan_slide"]) for item in report["slides"]])
         self.assertEqual(before_hash, hashlib.sha256(starting.read_bytes()).hexdigest())
 
         adapted = Presentation(self.output)
@@ -392,6 +394,10 @@ class DeckToolTests(unittest.TestCase):
         for number, slide in enumerate(adapted.slides, 1):
             self.assertIn(f"Preserve synthetic object {number}", {shape.name for shape in slide.shapes})
             self.assertEqual(LAYOUT, slide.slide_layout.name)
+        with self.evidence.open(encoding="utf-8", newline="") as handle:
+            claim_rows = {row["slide_id"]: row["slide_number"] for row in csv.DictReader(handle)
+                          if row["element_type"] == "claim"}
+        self.assertEqual({"s1": "2", "s2": "1"}, claim_rows)
 
         errors, warnings, metadata = audit_pptx.audit(self.output, spec, self.root)
         self.assertEqual([], errors)
@@ -515,6 +521,30 @@ class DeckToolTests(unittest.TestCase):
         self.write_spec()
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(1, audit_pptx.main([str(bad_pptx), "--spec", str(self.spec_path)]))
+    def test_validate_rejects_source_hash_mismatch_and_nonstring_refs(self):
+        bad_hash = self.spec()
+        bad_hash["sources"][0]["sha256"] = "0" * 64
+        errors, _ = validate_deck.validate(bad_hash, self.root, self.root)
+        self.assertIn("sources[0].sha256: does not match actual source file", errors)
+        bad_ref = self.spec()
+        bad_ref["slides"][0]["claim"]["source_refs"] = [{"not": "a string"}]
+        errors, _ = validate_deck.validate(bad_ref, self.root, self.root)
+        self.assertIn("slides[0].claim.source_refs: entries must be nonempty strings", errors)
+
+    def test_negative_layout_index_is_rejected(self):
+        spec = self.spec()
+        for slide in spec["slides"]:
+            slide["layout"] = -1
+        self.write_spec(spec)
+        with self.assertRaisesRegex(ValueError, "nonnegative index required"):
+            build_deck.build(self.build_args())
+        self.assertFalse(self.output.exists())
+        overlap = self.spec()
+        overlap["slides"][0]["body_box"] = {"x": 0.65, "y": 1.4, "width": 5.6, "height": 5.7}
+        self.write_spec(overlap)
+        with self.assertRaisesRegex(ValueError, "overlaps the body"):
+            build_deck.build(self.build_args())
+        self.assertFalse(self.output.exists())
 
 
 if __name__ == "__main__":

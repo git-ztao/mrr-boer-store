@@ -67,10 +67,25 @@ def file_hash(path: str | Path) -> str:
     return sha256(Path(path).read_bytes())
 
 
+def _unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Duplicate JSON key: {key!r}")
+        result[key] = value
+    return result
+
+
+def _finite_json_number(value):
+    raise ValueError(f"Non-finite JSON number is not allowed: {value}")
+
+
 def read_json(path: str | Path) -> Any:
     try:
-        return json.loads(Path(path).read_text(encoding="utf-8-sig"))
-    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        return json.loads(Path(path).read_text(encoding="utf-8-sig"),
+                          object_pairs_hook=_unique_json_object,
+                          parse_constant=_finite_json_number)
+    except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
         raise EngineError(f"Cannot read JSON {path}: {exc}") from exc
 
 
@@ -79,7 +94,7 @@ def write_json(path: str | Path, value: Any) -> None:
     destination.parent.mkdir(parents=True, exist_ok=True)
     temp = destination.with_name(destination.name + ".tmp")
     with temp.open("w", encoding="utf-8", newline="\n") as handle:
-        json.dump(value, handle, ensure_ascii=False, indent=2, sort_keys=True)
+        json.dump(value, handle, ensure_ascii=False, indent=2, sort_keys=True, allow_nan=False)
         handle.write("\n")
         handle.flush()
         os.fsync(handle.fileno())
@@ -115,9 +130,12 @@ class Package:
     def load(cls, path: str | Path) -> "Package":
         try:
             with zipfile.ZipFile(path) as archive:
+                names = archive.namelist()
+                if len(names) != len(set(names)):
+                    raise EngineError(f"Duplicate ZIP member name in {path}")
                 if archive.testzip() is not None:
                     raise EngineError(f"Corrupt ZIP member in {path}")
-                return cls({n: archive.read(n) for n in archive.namelist() if not n.endswith("/")})
+                return cls({n: archive.read(n) for n in names if not n.endswith("/")})
         except (zipfile.BadZipFile, OSError, RuntimeError) as exc:
             raise EngineError(f"Cannot open PPTX package {path}: {exc}") from exc
 
@@ -125,7 +143,10 @@ class Package:
     def from_bytes(cls, data: bytes) -> "Package":
         try:
             with zipfile.ZipFile(io.BytesIO(data)) as archive:
-                return cls({n: archive.read(n) for n in archive.namelist() if not n.endswith("/")})
+                names = archive.namelist()
+                if len(names) != len(set(names)):
+                    raise EngineError("Duplicate ZIP member name in generated PPTX package")
+                return cls({n: archive.read(n) for n in names if not n.endswith("/")})
         except (zipfile.BadZipFile, OSError, RuntimeError) as exc:
             raise EngineError(f"Cannot parse generated PPTX package: {exc}") from exc
 
@@ -396,7 +417,10 @@ def inches_box(value: Any) -> list[int]:
     if not isinstance(value, list) or len(value) != 4:
         raise EngineError("box_inches must be [left,top,width,height].")
     try:
-        box = [round(float(v) * EMU_PER_INCH) for v in value]
+        numeric = [float(v) for v in value]
+        if not all(math.isfinite(v) for v in numeric):
+            raise EngineError("box_inches values must be finite.")
+        box = [round(v * EMU_PER_INCH) for v in numeric]
     except (TypeError, ValueError) as exc:
         raise EngineError(f"Invalid box_inches: {exc}") from exc
     if min(box[2:]) <= 0:
@@ -423,6 +447,11 @@ def contain_box(native: tuple[int, int], container: list[int]) -> list[int]:
     return [x + (cx - w) // 2, y + (cy - h) // 2, w, h]
 
 
+def boxes_overlap(first, second):
+    return (first[0] < second[0] + second[2] and first[0] + first[2] > second[0]
+            and first[1] < second[1] + second[3] and first[1] + first[3] > second[1])
+
+
 def character_units(text: str) -> float:
     total = 0.0
     for char in text:
@@ -443,8 +472,9 @@ def estimate_font_size(paragraphs: list[tuple[str, int]], box: list[int],
                        margins_pt: tuple[float, float, float, float], max_pt: float,
                        min_pt: float, line_spacing: float = 1.20) -> tuple[float, bool, list[dict[str, Any]]]:
     """Conservative deterministic estimate; not renderer/font-metric certification."""
-    if min_pt <= 0 or max_pt < min_pt:
-        raise EngineError("Text fit requires 0 < min_pt <= max_pt.")
+    if (not math.isfinite(min_pt) or not math.isfinite(max_pt)
+            or min_pt <= 0 or max_pt < min_pt):
+        raise EngineError("Text fit requires finite 0 < min_pt <= max_pt.")
     usable_w = max(1.0, box[2] / EMU_PER_PT - margins_pt[0] - margins_pt[2])
     usable_h = max(1.0, box[3] / EMU_PER_PT - margins_pt[1] - margins_pt[3])
     details: list[dict[str, Any]] = []
@@ -545,9 +575,17 @@ def add_image_to_slide(package: Package, slide_part: str, operation: dict[str, A
     ids = [int(i) for shape in shapes_on_slide(root) for i, _ in [shape_identity(shape)] if i.isdigit()]
     shape_id = max(ids + [1]) + 1
     name = operation.get("name", f"Inserted image {shape_id}")
+    if not isinstance(name, str) or not name.strip():
+        raise EngineError("Inserted image name must be a nonempty string.")
+    if any(existing_name == name for _, existing_name in map(shape_identity, shapes_on_slide(root))):
+        raise EngineError(f"An object named {name!r} already exists on the slide.")
     pic = ET.Element(qn(P, "pic"))
     nv = ET.SubElement(pic, qn(P, "nvPicPr"))
-    ET.SubElement(nv, qn(P, "cNvPr"), {"id": str(shape_id), "name": str(name)})
+    c_nv_pr = ET.SubElement(nv, qn(P, "cNvPr"), {"id": str(shape_id), "name": name})
+    if "alt_text" in operation:
+        if not isinstance(operation["alt_text"], str):
+            raise EngineError("alt_text must be a string when supplied.")
+        c_nv_pr.set("descr", operation["alt_text"])
     ET.SubElement(nv, qn(P, "cNvPicPr"))
     ET.SubElement(nv, qn(P, "nvPr"))
     blip_fill = ET.SubElement(pic, qn(P, "blipFill"))
@@ -561,6 +599,7 @@ def add_image_to_slide(package: Package, slide_part: str, operation: dict[str, A
     package.put_xml(slide_part, root)
     return {"image": str(path), "image_sha256": sha256(data), "media_part": media,
             "relationship": rid, "shape_id": shape_id, "shape_name": name,
+            "alt_text": operation.get("alt_text"),
             "container_emu": box, "fitted_box_emu": fitted, "fit": "contain", "crop": "none"}
 
 
@@ -700,18 +739,31 @@ def _python_pptx_build(args: argparse.Namespace) -> tuple[Package, list[dict[str
         raise EngineError("Build plan must contain a non-empty slides array.")
     template = plan.get("template")
     prs = Presentation(template) if template else Presentation()
-    for slide_id in list(prs.slides._sldIdLst):
-        prs.part.drop_rel(slide_id.rId)
-        prs.slides._sldIdLst.remove(slide_id)
+    changes: list[dict[str, Any]] = []
+    warnings: list[str] = []
+    template_slide_count = len(prs.slides)
+    if template_slide_count:
+        if not isinstance(plan.get("remove_template_slides", False), bool):
+            raise EngineError("remove_template_slides must be a boolean.")
+        if not plan.get("remove_template_slides", False):
+            raise EngineError("Template contains existing slides; inspect them and set remove_template_slides=true with template_slide_reason, or use edit/adapt for a starting deck.")
+        reason = plan.get("template_slide_reason")
+        if not isinstance(reason, str) or not reason.strip():
+            raise EngineError("Removing template sample slides requires a nonempty template_slide_reason.")
+        changes.append({"operation": "remove_template_slides", "count": template_slide_count,
+                        "reason": reason, "operator_tool": "python-pptx build"})
+        for slide_id in list(prs.slides._sldIdLst):
+            prs.part.drop_rel(slide_id.rId)
+            prs.slides._sldIdLst.remove(slide_id)
     prs.core_properties.author = ""
     prs.core_properties.last_modified_by = ""
     fixed = datetime(2000, 1, 1, tzinfo=timezone.utc)
     prs.core_properties.created = fixed; prs.core_properties.modified = fixed
-    changes: list[dict[str, Any]] = []
-    warnings: list[str] = []
 
     def layout(selector: Any):
         if isinstance(selector, int) and not isinstance(selector, bool):
+            if selector < 0:
+                raise EngineError("Layout index must be nonnegative and zero-based.")
             try:
                 return prs.slide_layouts[selector]
             except IndexError as exc:
@@ -785,6 +837,10 @@ def _python_pptx_build(args: argparse.Namespace) -> tuple[Package, list[dict[str
                     raise EngineError(f"Slide {number} has no title placeholder and fallbacks are disabled.")
                 shape = slide.shapes.add_textbox(Inches(0.6), Inches(0.35), prs.slide_width - Inches(1.2), Inches(0.8))
                 slide_record["operations"].append({"fallback": "editable title textbox; not an inherited placeholder"})
+            if "title_box_inches" in spec:
+                box = inches_box(spec["title_box_inches"])
+                shape.left, shape.top, shape.width, shape.height = box
+                slide_record["operations"].append({"title_box_emu": box})
             shape.text = str(title)
             slide_record["operations"].append({"shape": shape.name, "text_fit": fit_native_text(shape, "title", spec.get("title_fit", {}))})
         body = spec.get("body")
@@ -798,6 +854,10 @@ def _python_pptx_build(args: argparse.Namespace) -> tuple[Package, list[dict[str
                     raise EngineError(f"Slide {number} has no body placeholder and fallbacks are disabled.")
                 shape = slide.shapes.add_textbox(Inches(0.7), Inches(1.4), prs.slide_width - Inches(1.4), prs.slide_height - Inches(2.0))
                 slide_record["operations"].append({"fallback": "editable body textbox; not an inherited placeholder"})
+            if "body_box_inches" in spec:
+                box = inches_box(spec["body_box_inches"])
+                shape.left, shape.top, shape.width, shape.height = box
+                slide_record["operations"].append({"body_box_emu": box})
             tf = shape.text_frame; tf.clear()
             for index, text in enumerate(items):
                 paragraph = tf.paragraphs[0] if index == 0 else tf.add_paragraph()
@@ -818,13 +878,35 @@ def _python_pptx_build(args: argparse.Namespace) -> tuple[Package, list[dict[str
             ph = placeholder(slide, image_spec["placeholder"]) if "placeholder" in image_spec else None
             box = [int(ph.left), int(ph.top), int(ph.width), int(ph.height)] if ph is not None else inches_box(image_spec.get("box_inches"))
             fitted = contain_box(image_dimensions(path.read_bytes()), box)
+            collisions = []
+            for existing in slide.shapes:
+                if ph is not None and existing._element is ph._element:
+                    continue
+                if existing.has_text_frame and not existing.text.strip():
+                    continue
+                other = [int(existing.left), int(existing.top), int(existing.width), int(existing.height)]
+                if boxes_overlap(fitted, other):
+                    collisions.append(existing.name)
+            if collisions:
+                raise EngineError(f"Image on slide {number} overlaps populated objects {collisions}; set body_box_inches or a separate picture container.")
             picture = slide.shapes.add_picture(str(path), fitted[0], fitted[1], fitted[2], fitted[3])
-            picture.name = image_spec.get("name", picture.name)
+            requested_name = image_spec.get("name", picture.name)
+            if not isinstance(requested_name, str) or not requested_name.strip():
+                raise EngineError("Picture name must be a nonempty string.")
+            if any(existing.name == requested_name for existing in slide.shapes
+                   if existing._element is not picture._element):
+                raise EngineError(f"An object named {requested_name!r} already exists on slide {number}.")
+            picture.name = requested_name
+            if "alt_text" in image_spec:
+                if not isinstance(image_spec["alt_text"], str):
+                    raise EngineError("alt_text must be a string when supplied.")
+                picture._element.nvPicPr.cNvPr.set("descr", image_spec["alt_text"])
             if ph is not None:
                 ph._element.getparent().remove(ph._element)
                 slide_record["operations"].append({"fallback": "Picture uses an editable picture object in the layout placeholder's geometry; empty placeholder removed."})
             slide_record["operations"].append({"shape": picture.name, "image": str(path),
-                "image_sha256": file_hash(path), "container_emu": box, "fitted_box_emu": fitted,
+                "image_sha256": file_hash(path), "alt_text": image_spec.get("alt_text"),
+                "container_emu": box, "fitted_box_emu": fitted,
                 "fit": "contain", "crop": "none"})
         notes = spec.get("notes")
         if notes is not None:
@@ -988,7 +1070,13 @@ def scale_slide_geometry(root: ET.Element, sx: float, sy: float) -> int:
             continue
         box = read_xfrm(shape)
         if box is not None:
-            set_xfrm(shape, [round(box[0]*sx), round(box[1]*sy), round(box[2]*sx), round(box[3]*sy)])
+            scaled = [round(box[0]*sx), round(box[1]*sy), round(box[2]*sx), round(box[3]*sy)]
+            if shape.tag in {qn(P, "pic"), qn(P, "grpSp")}:
+                # Independent x/y canvas scaling must not stretch scientific images.
+                # Contain pictures and whole groups; nested pictures inherit the group's
+                # uniform outer scale and retain their own child coordinate system.
+                scaled = contain_box((box[2], box[3]), scaled)
+            set_xfrm(shape, scaled)
             count += 1
     return count
 
@@ -1071,7 +1159,7 @@ def command_adapt(args: argparse.Namespace) -> dict[str, Any]:
             count = scale_slide_geometry(root, sx, sy)
             dirty = dirty or count > 0
             record["operations"].append({"scaled_top_level_shape_boxes": count, "scale_x": sx, "scale_y": sy,
-                                         "note": "Group child transforms were left intact; outer group boxes scale children."})
+                                         "note": "Pictures and whole groups were uniformly contained in scaled boxes; nested group child transforms were left intact to prevent distortion."})
         layout_root = package.xml(imported_layout)
         resolved_boxes: dict[str, list[int]] = {}
         for assignment in spec.get("placeholders", []):

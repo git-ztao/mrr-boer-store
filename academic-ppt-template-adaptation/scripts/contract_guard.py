@@ -18,6 +18,20 @@ from typing import Any, Iterable
 
 STANDARD_LIST_FIELDS = ("sources", "uncertainty", "change_records")
 VALID_STATUSES = {"complete", "partial", "failed"}
+CONTRACT_META = {"description", "title", "type", "required", "additionalProperties", "$schema", "version"}
+
+
+def _unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise InputError(f"Duplicate JSON key: {key!r}")
+        result[key] = value
+    return result
+
+
+def _finite_json_number(value):
+    raise InputError(f"Non-finite JSON number is not allowed: {value}")
 
 
 class InputError(ValueError):
@@ -28,8 +42,9 @@ def load_json(path: str | Path) -> Any:
     source = Path(path)
     try:
         with source.open("r", encoding="utf-8-sig") as handle:
-            return json.load(handle)
-    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+            return json.load(handle, object_pairs_hook=_unique_json_object,
+                             parse_constant=_finite_json_number)
+    except (OSError, UnicodeError, json.JSONDecodeError, InputError) as exc:
         raise InputError(f"Cannot read JSON {source}: {exc}") from exc
 
 
@@ -39,7 +54,7 @@ def atomic_write_json(path: str | Path, value: Any) -> None:
     temporary = destination.with_name(destination.name + ".tmp")
     try:
         with temporary.open("w", encoding="utf-8", newline="\n") as handle:
-            json.dump(value, handle, ensure_ascii=False, indent=2, sort_keys=True)
+            json.dump(value, handle, ensure_ascii=False, indent=2, sort_keys=True, allow_nan=False)
             handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
@@ -61,8 +76,9 @@ def parse_contract(case: dict[str, Any]) -> Any:
     contract = case.get("output_contract")
     if isinstance(contract, str):
         try:
-            return json.loads(contract)
-        except json.JSONDecodeError as exc:
+            return json.loads(contract, object_pairs_hook=_unique_json_object,
+                              parse_constant=_finite_json_number)
+        except (json.JSONDecodeError, InputError) as exc:
             raise InputError(f"output_contract is not valid embedded JSON: {exc}") from exc
     return contract
 
@@ -104,13 +120,59 @@ def contract_field_names(case: dict[str, Any]) -> list[str]:
             if isinstance(required, list):
                 names.extend(str(key) for key in required if str(key) not in names)
         else:
-            # A direct field->specification mapping: every original key matters.
-            names = [str(key) for key in contract]
+            # A direct field->specification mapping, or schema metadata + required.
+            names = [str(key) for key in contract if key not in CONTRACT_META]
+            required = contract.get("required", [])
+            if isinstance(required, list):
+                names.extend(str(key) for key in required if str(key) not in names)
     else:
         raise InputError("output_contract must be a mapping, list, JSON string, or null.")
     if len(names) != len(set(names)):
         raise InputError("output_contract declares duplicate field names.")
     return names
+
+
+def contract_field_types(case: dict[str, Any]) -> dict[str, Any]:
+    """Return declared JSON types without discarding custom contract shapes."""
+    contract = parse_contract(case)
+    descriptors: dict[str, Any] = {}
+    if isinstance(contract, list):
+        for item in contract:
+            if isinstance(item, dict):
+                name = next((item.get(key) for key in ("name", "field", "key") if item.get(key)), None)
+                if name:
+                    descriptors[str(name)] = item.get("type")
+    elif isinstance(contract, dict):
+        fields = contract.get("fields")
+        if isinstance(fields, dict):
+            descriptors.update(fields)
+        elif isinstance(fields, list):
+            for item in fields:
+                if isinstance(item, dict):
+                    name = next((item.get(key) for key in ("name", "field", "key") if item.get(key)), None)
+                    if name:
+                        descriptors[str(name)] = item.get("type")
+        elif isinstance(contract.get("properties"), dict):
+            descriptors.update(contract["properties"])
+        else:
+            descriptors.update({key: value for key, value in contract.items() if key not in CONTRACT_META})
+    result = {}
+    for name, descriptor in descriptors.items():
+        declared = descriptor if isinstance(descriptor, (str, list)) else descriptor.get("type") if isinstance(descriptor, dict) else None
+        if isinstance(declared, str) or (isinstance(declared, list) and all(isinstance(x, str) for x in declared)):
+            result[str(name)] = declared
+    return result
+
+
+def _matches_type(value: Any, expected: str) -> bool:
+    if expected == "string": return isinstance(value, str)
+    if expected == "object": return isinstance(value, dict)
+    if expected == "array": return isinstance(value, list)
+    if expected == "boolean": return isinstance(value, bool)
+    if expected == "integer": return isinstance(value, int) and not isinstance(value, bool)
+    if expected == "number": return isinstance(value, (int, float)) and not isinstance(value, bool)
+    if expected == "null": return value is None
+    return True
 
 
 def scaffold_result(case: dict[str, Any]) -> dict[str, Any]:
@@ -173,6 +235,13 @@ def validate_result(
         for name in fields:
             if name not in result:
                 errors.append(f"Missing original output_contract field: {name}")
+        for name, declared in contract_field_types(case).items():
+            if name not in result or result[name] is None:
+                continue  # Null is an intentional unfinished partial scaffold value.
+            choices = [declared] if isinstance(declared, str) else declared
+            known = [choice for choice in choices if choice in {"string", "object", "array", "number", "integer", "boolean", "null"}]
+            if known and not any(_matches_type(result[name], choice) for choice in known):
+                errors.append(f"Field {name} does not match declared type {' or '.join(known)}.")
     except InputError as exc:
         errors.append(str(exc))
         fields = []

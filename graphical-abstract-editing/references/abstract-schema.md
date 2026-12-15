@@ -33,11 +33,11 @@ Each panel has unique `id`, `role`, integer `order`, `title`, `claim`, `source_r
 
 ## Entities
 
-Each entity has unique `id`, `label`, `kind`, existing `panel_id`, `source_refs`, optional `parent_id` for hierarchy, `description`, and layout fields. Parent must be another entity, with no parent cycles. Entities representing repeated objects should retain source-supported quantity or grouping; do not duplicate icons merely for symmetry.
+Each entity has unique `id`, `label`, `kind`, existing `panel_id`, `source_refs`, optional `parent_id` for hierarchy, `description`, and layout fields. Parent must be another entity, with no parent cycles. Explicit rectangles must be nonoverlapping and remain inside their assigned panel. Optional `encoding: {encoding_id, value}` links a generic entity mark to an encoding and matching legend value; it is supported only for color/shape/line/brightness, never as a substitute for an explicit quantitative chart. Entities representing repeated objects should retain source-supported quantity or grouping; do not duplicate icons merely for symmetry.
 
 ## Relations
 
-Each relation has unique `id`, `from`/`to` entity IDs, `panel_id`, `relation_type`, `direction`, `source_refs`, and optional `label`, `status`, `rationale`, `uncertainty_id`.
+Each relation has unique `id`, `from`/`to` entity IDs, `panel_id`, `relation_type`, `direction`, `source_refs`, and optional `label`, `status`, `rationale`, `uncertainty_id`, and `waypoints`. Waypoints are finite absolute canvas coordinates; the builder rejects an explicit corridor through an unrelated entity.
 
 - `relation_type`: `causal`, `spatial`, `temporal`, `interaction`, `comparison`, `correlation`, `inhibition`, `promotion`, `transport`, or `other`.
 - `direction`: `forward`, `bidirectional`, or `none`.
@@ -53,7 +53,7 @@ Each encoding has unique `id`, existing `panel_id`, `channel`, `data_ref`, `sour
 
 ## Legends and assets
 
-Each legend has unique `id`, `label`, and optional `unit`, `entries`, and layout. `entries` should define the actual category/color/shape/line mapping. Every encoding points to one legend. Unused or mismatched legends are warnings for review.
+Each legend has unique `id`, `label`, and optional `unit`, `entries`, and layout. Every entry requires a unique `value` and `label`, with optional `#RRGGBB` `color`, `shape` (`rect`, `ellipse`, `diamond`), and `dash`. The same entry object drives a linked entity mark and its visible swatch. Every encoding points to one legend. Unused or mismatched legends are warnings for review.
 
 Assets have unique `id`, `path`, `kind` (`raster`, `vector`, `native`), `source_refs`, optional `sha256`, and layout fields. They represent supplied source figures or other real assets, not generated scientific evidence. Preserve source resolution/vector structure and attribution. Relative paths must remain valid in the delivered package.
 

@@ -5,11 +5,11 @@ description: Create, restyle, annotate, or edit scientific data charts while pre
 
 # Scientific data chart editing
 
-Preserve the chain **actual data → row/field mapping → editable chart → annotation/export checks**. A visually plausible chart is not acceptable when values, units, series, error bars, or source rows cannot be reconciled.
+Preserve the chain **actual data → physical row/field mapping → editable chart → annotation/export checks**. A visually plausible chart is unacceptable when values, units, series, errors, or source rows cannot be reconciled.
 
 ## Trigger boundary
 
-Trigger for creating or editing bar, line, scatter, box, heatmap, or multi-panel scientific charts; adapting chart style to a journal; checking axes, units, legends, error bars, significance annotations, sample sizes, or data provenance. A nearby **non-trigger** is selecting a statistical model, deciding whether a significance calculation is valid, designing an experiment, or drawing a non-data mechanism/concept illustration. Do not drift into statistical method selection.
+Trigger for creating or editing scientific bar, line, scatter, box, heatmap, or multi-panel charts; adapting chart style to a journal; checking axes, units, legends, error bars, significance annotations, sample sizes, or data provenance. A nearby **non-trigger** is selecting a statistical model, deciding whether a significance calculation is valid, designing an experiment, or drawing a non-data mechanism/concept illustration. The bundled builder implements only linear one-panel bar/line/scatter charts; do not claim that its other trigger scenarios are automated chart types.
 
 ## Runtime contract (mandatory)
 
@@ -24,37 +24,44 @@ Resolve [references/method.md](references/method.md) and scripts relative to the
 
 - Required: actual case/task, source table(s) or supplied editable chart, requested chart/edit/export constraints.
 - Optional: source paper/figure, existing SVG/PPTX, style/template, supplied error/significance tables.
-- Python 3.9+ standard library is sufficient for `build_chart.py` and `validate_chart.py`.
-- PDF/PNG rendering, font embedding, color-mode, and advanced format checks require tools actually available in the environment. Discover renderer/font versions; do not assume them, install globally, or use credentials.
+- Python 3.9+ standard library runs `build_chart.py`, `edit_svg.py`, `validate_chart.py`, and the export wrapper. The bundled builder accepts UTF-8 CSV with an optional BOM.
+- `render_chart.py` uses an actually available CairoSVG or Inkscape, or an explicit no-shell custom renderer command. It never installs a renderer. Discover renderer/font versions at runtime. Font embedding, color-mode, DPI-metadata, and advanced format compliance require separate actual tools and observations.
 
 ## Procedure
 
-1. **Inventory without mutation.** Record path, SHA-256, byte size, source/data version, delimiter/encoding, headers, and actual row identifiers. For PDFs, extract the actual page/figure/table and flag OCR. Preserve original files unchanged.
+1. **Inventory without mutation.** Record path, SHA-256, byte size, source/data version, delimiter/encoding, headers, and actual physical row identifiers. For PDFs, extract the actual page/figure/table and flag OCR. Preserve original files unchanged.
 2. **Classify supplied quantities.** Distinguish raw observations, already calculated summaries, provided uncertainty intervals, and annotations. This skill maps them; it does not choose a test, recompute significance, or silently turn SD/SE/CI into one another.
-3. **Create a bidirectional mapping.** For every mark record source file/hash, header, 1-based data-row number (CSV physical line 2 for the first row when there is one header), x/y/series/error fields, exact source value, and resulting SVG mark ID. For existing charts, map every edited mark/label to its source before changing style.
+3. **Create a bidirectional mapping.** For every mark record source file/hash, header, physical CSV start/end lines, x/y/series/error fields, verbatim and parsed source values, and resulting SVG mark ID. CSV record 1 normally starts at physical line 2 when a one-line header is present; quoted multiline records and multiline headers are located by the parser rather than assumed. For existing charts, map every edited mark/label to its source before changing style.
 4. **Check semantics before style.** Confirm scientific entity spelling, x/y roles, category and series order, units and scale, error-bar meaning, sample-size and significance text against their sources. No fabricated units, ticks, categories, values, or legend entries.
-5. **Edit or build deterministically.** For existing editable art, preserve unrelated object IDs, values, geometry, groups, and labels; log before/after changes. For a supported new linear chart, write a spec and run `scripts/build_chart.py`. For boxplots, heatmaps, log axes, or multi-panel layouts, use an available scientific plotting tool while retaining the same mapping and provenance requirements.
-6. **Apply reusable style.** Keep style separate from data. Match requested dimensions, font sizes, line widths, color mappings, panels, spacing, and background. Do not let color be the only series cue when distinguishable markers/line styles are needed. Verify CJK and scientific glyphs in rendered output.
-7. **Render and reconcile.** Render the exact current SVG to PDF and PNG. Inspect clipping, overlap, glyph substitution, panel alignment, legend placement, error bars, ticks, and annotations. Reconcile every SVG mark with the source CSV using the validator; visually inspect both previews. Fix the editable source and rerender rather than patching a bitmap.
+5. **Edit or build deterministically.** For an existing SVG, use `scripts/edit_svg.py` for sparse leaf-text/attribute edits; it preserves unrelated UTF-8 bytes, stable IDs, and the original file and emits before/after hashes. Style-only edits must not alter source attributes or mark geometry. Data/value updates require rebuilding geometry from the new source version. Builder-generated charts should be changed in their spec and rebuilt.
+6. **Generate supported charts.** Write a spec and run `scripts/build_chart.py --mapping ... --strict`. The builder reserves title, wrapped legend/error label, ticks, axis labels, category labels, and footnotes before computing plot bounds. It fails rather than clipping impossible text. All admitted CSV records produce exactly one mark; duplicate bar category/series cells and unused configured series/categories are errors. `line_order=source` preserves record order; `line_order=x` uses stable x/row order.
+7. **Apply reusable style.** Keep style separate from data. Configure dimensions, fonts, colors, marker radius, line width, background, and series/category order in the spec. Match the requested journal/template where supported. Do not let color be the only series cue when distinguishable markers/line styles are needed; the basic builder does not automatically assign multiple marker shapes or dash styles.
+8. **Render and reconcile.** Run `scripts/render_chart.py` to render the exact current SVG and update observed export records/hashes. Inspect clipping, overlap, glyph substitution, legend placement, error bars, ticks, and annotations. Run the validator to reconcile every source row, verbatim value, bar/point/error geometry, line connectivity, legend, current source hash, and current export hash. Visually inspect both previews. Fix the editable source/spec and rerender rather than patching a bitmap.
+
+For boxplots, heatmaps, log axes, asymmetric errors, or multi-panel layouts, the bundled builder is not applicable. Use an actual available plotting implementation with equivalent row/mark evidence and real exports, or return a partial result identifying the unsupported requested capability; never substitute a different chart type.
 
 ## Output set
 
 Follow contract-required names first. Otherwise provide:
 
-- `chart.svg`: editable vector marks and selectable text with stable IDs and source-row attributes;
+- `chart.svg`: editable vector marks and selectable text with stable IDs and physical-source-row attributes;
 - `chart.pdf` and `chart.png`: real renders of that exact source;
 - `chart-spec.json`: deterministic chart/style specification when the builder is used;
-- `data-mapping.json`: source version, fields, row-to-mark links, annotations, and manual edits;
-- `validation.json`: actual contract/mapping/export check report;
+- `data-mapping.json`: current source version/hash, fields, bidirectional row-to-mark links, annotations, changes, and observed exports;
+- `export-report.json`: actual renderer attempts, commands, counters, structural checks, and failures;
+- `validation.json`: actual contract/mapping/geometry/export check report;
 - `result.json`: exact contract fields plus `case_id`, honest status, main artifacts, sources, uncertainty, and change records.
+
+The builder's `--mapping` option creates the initial source/mark ledger and counters. Enrich `annotations` with actual source locators for titles, units, significance, sample sizes, and notes; an empty annotation array is not evidence that those annotations were source-checked.
 
 ## Failure handling
 
 - **Missing columns/data:** stop numeric construction for affected marks, list exact headers and missing fields, and save the partial contract/ledger. Do not impute values.
-- **Empty/non-finite numeric cells or negative supplied errors:** reject them with source-row locators; skip only if the case explicitly permits and disclose every omission.
+- **Blank/ragged records, empty/non-finite numeric cells, or negative supplied errors:** reject them with physical source-line locators; skip only under an explicit case rule with a disclosed admitted-row mapping and corresponding transparent validation.
 - **Conflicting data/labels/legend:** preserve both sources and versions, apply explicit case precedence, otherwise mark unresolved. Never silently rename a series to make it fit.
-- **Long labels, crowding, or missing fonts:** preserve scientific labels; adjust layout or approved font fallback and record the change. Report any unmet target constraint.
-- **Renderer failure:** retain SVG/spec/mapping, report the exact failed export, and do not claim PDF/PNG, font, DPI, or color compliance.
+- **Long labels or crowding:** preserve scientific labels; widen the canvas, allow additional category lines, or simplify decoration. The builder errors if deterministic constraints cannot be met. Do not delete required marks.
+- **Missing font/renderer:** keep SVG/spec/mapping, use an environment-approved fallback without claiming font equivalence, and report missing exports/glyphs as unresolved.
+- **Renderer failure:** `render_chart.py` removes stale success records before rendering, retains any independently successful current export, records each failure, and returns nonzero. Never rename another file into PDF/PNG.
 
 ## Self-check
 
@@ -66,19 +73,39 @@ python "$SKILL_ROOT/scripts/validate_chart.py" \
   --provenance /app/output/data-mapping.json --report /app/output/validation.json
 ```
 
-Run `python -m unittest discover -s tests -v` from the installed skill root for synthetic builder success/failure tests. Also view rendered output, test that one label/mark remains editable, and independently compare annotations with the supplied material. The validator checks structural value fidelity, not the appropriateness of a statistical method or journal compliance.
+Run `python -m unittest discover -s tests -v` from the installed skill root for synthetic builder/edit/render/validator success and failure tests. Also view rendered output, test that one label/mark remains editable, and independently compare annotations with supplied material. The validator checks structural source-value fidelity, not statistical appropriateness, visual quality, or journal compliance.
 
-## Minimal invocation — illustrative only, not a formal result
+## Minimal invocation — synthetic illustration only
+
+From the installed skill root:
 
 ```bash
-SKILL_ROOT=/skills/weekly-skill
-python "$SKILL_ROOT/scripts/build_chart.py" \
-  --data /app/work/actual-source.csv --spec /app/work/chart-spec.json \
-  --output /app/output/chart.svg
+python scripts/build_chart.py \
+  --data examples/synthetic-data.csv --spec examples/synthetic-spec.json \
+  --output /app/output/chart.svg --mapping /app/output/data-mapping.json --strict
+
+python scripts/render_chart.py \
+  --svg /app/output/chart.svg --pdf /app/output/chart.pdf --png /app/output/chart.png \
+  --provenance /app/output/data-mapping.json --report /app/output/export-report.json \
+  --renderer auto --dpi 300
 ```
 
-The CSV and spec must come from the current case. This illustrates only the command interface and is neither a prepared answer nor an official test output.
+The packaged `examples/synthetic.svg` and `examples/synthetic-mapping.json` are explicitly synthetic interface illustrations, not formal case results. See `examples/README.md` for the edit interface. Real case CSV/specifications must be derived from actual inputs.
+
+For a sparse edit to existing SVG, illustrative operations are `[{"id":"label-1","text":"source-supported replacement","reason":"requested correction","source_ids":["src-1"],"actor":"agent"}]`:
+
+```bash
+python scripts/edit_svg.py --source /app/work/original.svg \
+  --operations /app/work/edits.json --output /app/output/chart.svg \
+  --report /app/output/edit-report.json
+```
+
+The standard chart validator's complete mode expects a builder spec and its current CSV. For an unrelated external SVG, retain equivalent mapping evidence and perform applicable structural/source checks rather than claiming this builder validator covers it.
+
+## Observed records, not gain claims
+
+Builder stdout reports observed `source_rows`, `marks`, `series`, `data_sha256`, and warnings. Export reports count actual successes/failures. Validation reports actual checks. Record manual edit items, rebuild/rerender attempts, and elapsed time only when actually observed under the same input/version/export settings. These counters support reproducibility; they do **not** establish a quality or efficiency gain over a baseline Agent. The platform must supply any comparative result.
 
 ## Limitations
 
-The standard-library builder supports linear bar, line, and scatter charts with categorical/numeric x as documented, optional supplied symmetric errors, and one panel. It does not fit models, calculate statistics, infer error meanings, perform log transforms, or guarantee font/color compliance. Other chart types and advanced export checks require available tools and equivalent evidence. Automated mapping checks cannot detect every incorrect scientific interpretation or visual defect.
+The standard-library builder supports one-panel linear bar, line, and scatter charts, categorical/numeric x as documented, and optional supplied nonnegative symmetric errors. It does not fit models, calculate descriptive/inferential statistics, infer error meanings, aggregate duplicate bar cells, perform log transforms, implement boxplots/heatmaps/pie charts/multi-panel layouts, or guarantee font/color/journal compliance. Text fit uses deterministic estimated character widths, not renderer font metrics. The export/validator checks establish real file structure and current hashes, not visual quality, DPI metadata, font embedding, RGB/CMYK, transparency, or that selected fields answer the scientific question.

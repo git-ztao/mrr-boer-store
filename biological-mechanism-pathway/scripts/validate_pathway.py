@@ -45,6 +45,29 @@ def polyline_points(element):
         return []
 
 
+def check_svg(svg_path, report):
+    """Validate editable SVG when a source-preserving edit has no builder spec."""
+    root = ET.parse(svg_path).getroot()
+    elements = list(root.iter())
+    all_ids = [element.get("id") for element in elements if element.get("id")]
+    by_id = {element.get("id"): element for element in elements if element.get("id")}
+    images = [element for element in elements if local(element) == "image"]
+    texts = [element for element in elements if local(element) == "text"]
+    external = [value for element in elements for key, value in element.attrib.items()
+                if key.rsplit("}", 1)[-1] == "href" and not value.startswith("#")]
+    missing_evidence = [element.get("id", "(no id)") for element in elements
+                        if "data-evidence" in element.attrib and not element.get("data-evidence", "").strip()]
+    report.add("svg_root", local(root) == "svg", f"root={local(root)}")
+    report.add("svg_editable_vector", bool(texts) and not images,
+               f"{len(texts)} text elements; {len(images)} raster images")
+    report.add("svg_unique_ids", len(all_ids) == len(by_id),
+               "all IDs unique" if len(all_ids) == len(by_id) else "duplicate SVG IDs")
+    report.add("svg_self_contained", not external, "no external hrefs" if not external else str(external))
+    report.add("svg_evidence_attributes", not missing_evidence,
+               "all evidence attributes non-empty" if not missing_evidence else str(missing_evidence))
+    return set(by_id)
+
+
 def check_pathway(spec_path, svg_path, report):
     spec = read_json(spec_path)
     if not isinstance(spec, dict):
@@ -222,8 +245,9 @@ def result_status(path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("case", "result", "spec", "svg", "pdf", "png", "provenance", "report"):
+    for name in ("case", "result", "svg", "pdf", "png", "provenance", "report"):
         parser.add_argument("--" + name, required=True, type=Path)
+    parser.add_argument("--spec", type=Path, help="builder spec; omit for a source-preserving edit without one")
     args = parser.parse_args()
     report, svg_ids, required_ids = Report(), set(), set()
     try:
@@ -231,7 +255,10 @@ def main():
     except (OSError, json.JSONDecodeError) as exc:
         report.add("contract_readable", False, str(exc))
     try:
-        svg_ids, required_ids = check_pathway(args.spec, args.svg, report)
+        if args.spec:
+            svg_ids, required_ids = check_pathway(args.spec, args.svg, report)
+        else:
+            svg_ids = check_svg(args.svg, report)
     except (OSError, ValueError, TypeError, KeyError, ET.ParseError, json.JSONDecodeError) as exc:
         report.add("pathway_readable", False, str(exc))
     for function, path in ((check_pdf, args.pdf), (check_png, args.png)):

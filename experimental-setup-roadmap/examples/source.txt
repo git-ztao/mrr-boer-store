@@ -1,0 +1,5 @@
+SYNTHETIC INTERFACE EXAMPLE — NOT AN OFFICIAL CASE OR SCIENTIFIC PROTOCOL
+
+L1 (page 1): Pump P-101 supplies synthetic feed to reactor R-101. Operate P-101 as step 1.
+L2 (page 1): Controller TIC-101 measures the R-101 temperature at a synthetic setpoint of 25 °C.
+L3 (section Roadmap): Synthetic stage 1 prepares the interface; synthetic stage 2 checks the drawing and depends on stage 1.

@@ -47,11 +47,19 @@ Unless the original contract specifies another structure:
 
 Title/agenda pages may have empty scientific sources only when their text is purely logistical. Mark such roles clearly; never supply a dummy locator. All result, method, limitation, and conclusion claims require locators. `seconds` must be nonnegative integers and slide numbers contiguous from 1.
 
+For executable deck construction, top-level fields also support `template` (actual PPTX path), `default_layout`, `qa_path`, `min_font_pt`, and `on_overflow`. Each page supports `layout`, `title`, `visible_support` (string array), `body_placeholder`, `title_fit`, `body_fit`, and `images`. An image record contains a real `path`, `fit: "contain"`, and either `box_inches: [left, top, width, height]` or an actual `placeholder`. Relative template/image/Q&A paths resolve against the narrative plan, not the caller's working directory. The builder turns `primary_claim` into the title unless `title` is present and appends evidence, transition, seconds, and `page_id` to embedded notes. `deck_engine.py build` validates this interface and writes a change log and OOXML audit. For source-preserving starting decks, use `edit`/`adapt`; `build` intentionally removes template example slides and is not a preservation claim.
+
 ## Q&A and evidence mapping
 
 Use stable question IDs in both page plan and Q&A map. A Q&A record must include source-bounded answer points, locators, main-page links, and explicit unknowns. Backup-page references must exist. Page evidence maps must identify claim IDs, source IDs, precise locators, and visual transformation. Notes sidecars must use the same page IDs and claim wording.
 
 Record editorial decisions (`main`, `backup`, `notes`, `omit`) with reasons and evidence IDs. This exposes selection tradeoffs without treating omission as a scientific error.
+
+## Executable render and inspection audit
+
+Run `render_audit.py render` with the final PPTX, `/app/output`, a separate `/app/work/render` directory, and explicit log/template paths. The script discovers actual LibreOffice and `pdftoppm`, records executable versions/commands, checks PPTX slide count against generated PNG count, and stores current source/PDF/PNG hashes. It writes every inspection page as `not_reviewed`; this is not a visual pass.
+
+After opening each PNG at intended viewing size, record per-slide `status: "reviewed"`, actual `reviewer`, current `source_png_sha256`, `defects`, and notes. `render_audit.py check` rejects stale/missing artifacts, missing attribution, unreviewed pages, unresolved defects, and inspection hashes that do not match current PNGs. A successful check is current-file plus recorded-inspection evidence, not scientific or rhetorical certification. Missing renderers or export failure produce an honest failure log and require `partial` when previews were mandatory.
 
 ## Result requirements
 
