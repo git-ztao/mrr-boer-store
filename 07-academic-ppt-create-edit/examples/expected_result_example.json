@@ -1,0 +1,120 @@
+{
+  "_comment": "示例输出（EXAMPLE ONLY）：仅示意 result.json 字段结构，内容为虚构示意论文，非任何正式案例结果。",
+  "case_id": "EXAMPLE-CASE-000",
+  "status": "partial",
+  "editable_deck": {
+    "path": "deck.pptx",
+    "slides": 3,
+    "template": null,
+    "notes": true,
+    "fallback": "deck.fodp（LibreOffice 可编辑）",
+    "note": "build_report.json 的 per_slide 记录每页版式与占位符"
+  },
+  "exports": [
+    {
+      "path": "deck.pdf",
+      "format": "PDF"
+    },
+    {
+      "path": "slide-01.png",
+      "format": "PNG",
+      "note": "逐页预览，页数与源文件一致"
+    }
+  ],
+  "slide_ledger": [
+    {
+      "id": "S2",
+      "role": "method",
+      "claim": "溶胶-凝胶法在表面形成 5 nm 钝化层",
+      "bullets": [
+        {
+          "text": "采用溶胶-凝胶法引入钝化层",
+          "source": {
+            "file": "example_paper.pdf",
+            "locator": "第2页第1段",
+            "quote": "采用溶胶-凝胶法引入钝化层"
+          }
+        },
+        {
+          "text": "钝化层厚度控制在 5 nm",
+          "source": {
+            "file": "example_paper.pdf",
+            "locator": "第2页第2段",
+            "quote": "钝化层厚度控制在 5 nm"
+          }
+        }
+      ],
+      "edit_ops": [
+        "compress",
+        "audience:reviewer"
+      ],
+      "edit_log": [
+        "v2: 面向评审把 4 条要点压缩为 2 条，前驱体条件与未做厚度梯度对比移入备注"
+      ],
+      "notes": "被问工艺细节时补充：前驱体浓度与陈化时间按论文条件执行；必须主动说明未做厚度梯度对比这一局限。",
+      "source": {
+        "file": "example_paper.pdf",
+        "locator": "第2页",
+        "quote": "溶胶-凝胶法引入钝化层"
+      }
+    }
+  ],
+  "versions": [
+    {
+      "version": "v1",
+      "changes": [
+        "生成 3 页骨架（封面/方法/结果）"
+      ],
+      "reason": "首次生成"
+    },
+    {
+      "version": "v2",
+      "changes": [
+        "S2 要点由 4 条压缩为 2 条",
+        "受众由组会同行改为项目评审",
+        "时长由 15 分钟改为 10 分钟"
+      ],
+      "reason": "评审版时长压缩，需减少方法细节并把局限移入备注"
+    }
+  ],
+  "figure_policy": [
+    {
+      "ref": "Fig. 2",
+      "decision": "redraw",
+      "redraw_source": "论文表1 循环性能数据",
+      "reason": "原图为位图无法取数，且统一风格需要矢量图"
+    }
+  ],
+  "version_diff": {
+    "path": "version_diff.json",
+    "compared": [
+      "v1",
+      "v2"
+    ],
+    "changed_slides": [
+      "S1",
+      "S2"
+    ],
+    "added": [],
+    "removed": []
+  },
+  "checks": {
+    "validation": "pass",
+    "build": "fallback",
+    "export": "unavailable"
+  },
+  "uncertainty": [
+    "论文图 2 为位图且未提供图片文件，页面以重绘占位，需人工替换",
+    "材料未给出每组样本量 n",
+    "示例环境无 python-pptx 与 soffice，未生成 pptx 与 PDF"
+  ],
+  "change_log": [
+    "v1: 依据 example_paper.pdf 生成 3 页骨架（封面/方法/结果）",
+    "v2: 按“面向评审、10 分钟”指令压缩 S2 要点并把局限移入备注"
+  ],
+  "_v2_note": "示例：v2 起 build 按模板版式与占位符写入，export 产出 deck.pdf + 逐页 PNG 预览，并新增 edit 子命令做源保留式编辑；此处字段仅示意结构。",
+  "edit_report": {
+    "path": "edit_report.json",
+    "note": "使用 edit 子命令时产出，记录每条 op 的 before/after 与未命中原因"
+  }
+}

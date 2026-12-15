@@ -1,0 +1,83 @@
+{
+  "_comment": "示例输入（EXAMPLE ONLY）：示意 deck_ir.json 的字段与调用方式，内容为虚构示意论文，不是任何正式案例的材料或答案。",
+  "ir_version": "1.0",
+  "case_id": "EXAMPLE-CASE-000",
+  "meta": {
+    "title": "示例：某论文转学术 PPT（示意）",
+    "audience": "课题组组会（同行，熟悉领域术语）",
+    "duration_min": 5,
+    "slide_limit": 10,
+    "language": "zh",
+    "template": { "path": null, "provided_by_case": false, "layouts": [] }
+  },
+  "style": { "font_latin": "Arial", "font_cjk": "Microsoft YaHei", "title_size_pt": 28, "body_size_pt": 18 },
+  "figures": [
+    { "ref": "Fig. 1", "type": "figure", "caption": "图1 材料制备流程示意", "locator": "论文第3页图1",
+      "path": null, "extractable": false },
+    { "ref": "Fig. 2", "type": "figure", "caption": "图2 循环性能曲线", "locator": "论文第5页图2",
+      "path": null, "extractable": false },
+    { "ref": "Table 1", "type": "table", "caption": "表1 主要性能指标对比", "locator": "论文第6页表1",
+      "path": null, "extractable": false }
+  ],
+  "slides": [
+    { "id": "S1", "role": "title", "layout": "title",
+      "claim": "界面钝化提升某材料循环寿命",
+      "bullets": [
+        { "text": "汇报人：示例作者；组会汇报",
+          "source": { "file": "example_paper.pdf", "locator": "封面信息", "quote": "汇报人：示例作者" } }
+      ],
+      "notes": "开场用一句话说明今天要解决的问题与结论，然后直接进入问题页，不要逐字念标题。组会听众熟悉体系，自我介绍一句带过即可。如果有人问汇报范围，说明只讲本篇论文的方法与结果，不展开综述，也不讨论未发表的后续数据。",
+      "source": { "file": "example_paper.pdf", "locator": "标题页", "quote": "界面钝化提升某材料循环寿命" } },
+    { "id": "S2", "role": "question", "layout": "content",
+      "claim": "界面缺陷是该材料循环寿命的主要瓶颈",
+      "bullets": [
+        { "text": "循环 100 次后容量保持率下降明显",
+          "source": { "file": "example_paper.pdf", "locator": "第1页第2段", "quote": "循环 100 次后容量保持率下降明显" } },
+        { "text": "缺陷主要位于颗粒界面",
+          "source": { "file": "example_paper.pdf", "locator": "第1页第3段", "quote": "缺陷主要位于颗粒界面" } }
+      ],
+      "evidence": [{ "type": "figure", "ref": "Fig. 1", "locator": "论文第3页图1" }],
+      "evidence_strength": "high",
+      "notes": "先讲现象再讲原因；如被问到缺陷密度具体数值，回答材料未给出定量数据，只能定性说明。这一页控制在半分钟以内，重点是把瓶颈定位到颗粒界面，为下一页的钝化方案做铺垫。",
+      "source": { "file": "example_paper.pdf", "locator": "第1页", "quote": "界面缺陷是循环寿命的主要瓶颈" } },
+    { "id": "S3", "role": "method", "layout": "two-column",
+      "claim": "溶胶-凝胶法在表面形成 5 nm 钝化层",
+      "bullets": [
+        { "text": "采用溶胶-凝胶法引入钝化层",
+          "source": { "file": "example_paper.pdf", "locator": "第2页第1段", "quote": "采用溶胶-凝胶法引入钝化层" } },
+        { "text": "钝化层厚度控制在 5 nm",
+          "source": { "file": "example_paper.pdf", "locator": "第2页第2段", "quote": "钝化层厚度控制在 5 nm" } }
+      ],
+      "figure": { "ref": "Fig. 1", "caption": "图1 材料制备流程示意", "redraw": false, "path": null,
+                  "substitute": "原图未能从 PDF 提取，页面以编号+图注占位，需人工替换为论文原图" },
+      "evidence_strength": "high",
+      "notes": "强调这是本文方法与前人工作的差别；如果被问为什么选 5 nm，说明材料只给了这个条件，未做厚度梯度对比。工艺条件按论文执行即可，不要现场补充论文里没有的配比或温度。",
+      "source": { "file": "example_paper.pdf", "locator": "第2页", "quote": "溶胶-凝胶法引入钝化层" } },
+    { "id": "S4", "role": "result", "layout": "figure",
+      "claim": "容量保持率由 62% 提升至 91%",
+      "bullets": [
+        { "text": "改性后容量保持率由 62% 提升至 91%",
+          "source": { "file": "example_paper.pdf", "locator": "第4页第1段", "quote": "容量保持率由 62% 提升至 91%" } }
+      ],
+      "figure": { "ref": "Fig. 2", "caption": "图2 循环性能曲线", "redraw": false, "path": null,
+                  "substitute": "原图未能从 PDF 提取，页面以编号+图注占位，需人工替换为论文原图" },
+      "evidence": [{ "type": "figure", "ref": "Fig. 2", "locator": "论文第5页图2" },
+                   { "type": "table", "ref": "Table 1", "locator": "论文第6页表1" }],
+      "evidence_strength": "high",
+      "notes": "这是全篇最关键的一页，讲完停一下让听众看图；被追问样本量时回答材料未给每组 n，属于局限。措辞用提示而不是证实，因为材料没有给显著性检验。如果有人追问与基线的对比口径，说明是同一循环条件下比较容量保持率，并指向表1。",
+      "source": { "file": "example_paper.pdf", "locator": "第4页", "quote": "容量保持率由 62% 提升至 91%" } },
+    { "id": "S5", "role": "conclusion", "layout": "content",
+      "claim": "界面钝化可推广到同类材料体系",
+      "bullets": [
+        { "text": "界面钝化可推广到同类材料体系",
+          "source": { "file": "example_paper.pdf", "locator": "第7页结论", "quote": "界面钝化可推广到同类材料体系" } }
+      ],
+      "evidence_strength": "medium",
+      "notes": "结论强度要保守：材料只验证了一种体系，推广性属于作者主张而非本文实证。讲完留一句话进入问答，并说明样本量与厚度梯度是尚未补齐的两处边界。",
+      "source": { "file": "example_paper.pdf", "locator": "第7页", "quote": "界面钝化可推广到同类材料体系" } }
+  ],
+  "qa": [
+    { "question": "每组样本量是多少？", "answer_points": ["材料未给出每组 n"], "backup_slide": null }
+  ],
+  "source_note": "示例：所有主张与数值均来自 example_paper.pdf（示意论文），非正式案例结果。"
+}

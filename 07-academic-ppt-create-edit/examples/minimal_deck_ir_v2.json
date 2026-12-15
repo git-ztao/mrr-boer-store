@@ -1,0 +1,55 @@
+{
+  "_comment": "示例输入 v2（EXAMPLE ONLY）：示意“面向评审压缩方法页”的编辑结果，用于演示 diff；内容为虚构示意。",
+  "ir_version": "1.0",
+  "case_id": "EXAMPLE-CASE-000",
+  "meta": {
+    "title": "示例：某研究汇报稿（v2，面向评审）",
+    "audience": "项目评审专家",
+    "duration_min": 10,
+    "slide_limit": 12,
+    "language": "zh",
+    "template": { "path": null, "provided_by_case": false, "layouts": [] }
+  },
+  "style": { "font_latin": "Arial", "font_cjk": "Microsoft YaHei", "title_size_pt": 28, "body_size_pt": 18 },
+  "figures": [
+    { "ref": "Fig. 2", "type": "figure", "caption": "图2 循环性能曲线", "locator": "论文第5页图2",
+      "path": null, "extractable": false, "data_available": true }
+  ],
+  "slides": [
+    { "id": "S1", "role": "title", "layout": "title",
+      "claim": "界面钝化提升某材料循环寿命",
+      "bullets": [{ "text": "汇报人：示例作者；项目评审汇报",
+                    "source": { "file": "example_paper.pdf", "locator": "封面", "quote": "汇报人：示例作者" } }],
+      "notes": "开场一句话说明结论与证据强度，再进入方法；不要逐字念标题，评审最关心边界在哪里。",
+      "source": { "file": "example_paper.pdf", "locator": "标题页", "quote": "界面钝化提升某材料循环寿命" } },
+    { "id": "S2", "role": "method", "layout": "two-column",
+      "claim": "溶胶-凝胶法在表面形成 5 nm 钝化层",
+      "bullets": [
+        { "text": "采用溶胶-凝胶法引入钝化层",
+          "source": { "file": "example_paper.pdf", "locator": "第2页第1段", "quote": "采用溶胶-凝胶法引入钝化层" } },
+        { "text": "钝化层厚度控制在 5 nm",
+          "source": { "file": "example_paper.pdf", "locator": "第2页第2段", "quote": "钝化层厚度控制在 5 nm" } }
+      ],
+      "edit_ops": ["compress", "audience:reviewer"],
+      "edit_log": ["v2: 面向评审把 4 条要点压缩为 2 条，前驱体条件与未做厚度梯度对比移入备注"],
+      "figure": { "ref": "Fig. 2", "caption": "图2 循环性能曲线", "redraw": true,
+                  "redraw_source": "论文表1 循环性能数据", "path": null },
+      "notes": "被问工艺细节时补充：前驱体浓度与陈化时间按论文条件执行；必须主动说明未做厚度梯度对比这一局限。",
+      "source": { "file": "example_paper.pdf", "locator": "第2页", "quote": "溶胶-凝胶法引入钝化层" } },
+    { "id": "S3", "role": "result", "layout": "figure",
+      "claim": "容量保持率由 62% 提升至 91%",
+      "bullets": [
+        { "text": "改性后容量保持率由 62% 提升至 91%",
+          "source": { "file": "example_paper.pdf", "locator": "第4页第1段", "quote": "容量保持率由 62% 提升至 91%" } }
+      ],
+      "evidence": [{ "type": "figure", "ref": "Fig. 2", "locator": "论文第5页图2" }],
+      "notes": "这是评审最关心的一页，讲完留时间看图；被追问样本量时回答材料未给每组 n，属于局限。",
+      "source": { "file": "example_paper.pdf", "locator": "第4页", "quote": "容量保持率由 62% 提升至 91%" } }
+  ],
+  "versions": [
+    { "version": "v1", "changes": ["生成 3 页骨架（封面/方法/结果）"], "reason": "首次生成" },
+    { "version": "v2", "changes": ["S2 要点由 4 条压缩为 2 条", "受众由组会同行改为项目评审", "时长由 15 分钟改为 10 分钟"],
+      "reason": "评审版时长压缩，需减少方法细节并把局限移入备注" }
+  ],
+  "source_note": "示例：所有主张与数值均来自 example_paper.pdf（示意论文），非正式案例结果。"
+}

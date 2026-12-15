@@ -1,0 +1,70 @@
+{
+  "_comment": "角色 → 版式 → 占位符映射。build 挑版式时优先读取本文件（覆盖内置 role_layout_hints）。",
+  "role_layout_hints": {
+    "title": [
+      "title slide",
+      "标题幻灯片",
+      "cover",
+      "封面"
+    ],
+    "outline": [
+      "title and content",
+      "标题和内容"
+    ],
+    "background": [
+      "title and content",
+      "标题和内容"
+    ],
+    "question": [
+      "title and content",
+      "标题和内容"
+    ],
+    "method": [
+      "title and content",
+      "标题和内容",
+      "two content",
+      "两栏内容"
+    ],
+    "result": [
+      "title and content",
+      "标题和内容",
+      "two content",
+      "两栏内容"
+    ],
+    "conclusion": [
+      "title and content",
+      "标题和内容"
+    ],
+    "limitation": [
+      "title and content",
+      "标题和内容"
+    ],
+    "summary": [
+      "title and content",
+      "标题和内容"
+    ],
+    "qa": [
+      "title only",
+      "仅标题",
+      "section header",
+      "节标题"
+    ],
+    "ack": [
+      "title only",
+      "仅标题",
+      "section header",
+      "节标题"
+    ],
+    "backup": [
+      "title only",
+      "仅标题"
+    ]
+  },
+  "placeholder_rules": {
+    "title": "写入 idx=0（TITLE/CENTER_TITLE）",
+    "body": "写入 idx=1（BODY/OBJECT/SUBTITLE）",
+    "picture": "优先插入 PICTURE/OBJECT 占位符，保持占位框内原始比例",
+    "notes": "写入备注页，不与页面文字重复"
+  },
+  "usage": "模板版式命名不同（如中文模板）时改本文件即可，无需改脚本。"
+}

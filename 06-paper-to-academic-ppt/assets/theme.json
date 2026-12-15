@@ -1,0 +1,30 @@
+{
+  "_comment": "可复用演示资产：字体/字号/配色/页脚页码规则。build 在 IR 未给 style 时读取本文件。",
+  "font_latin": "Arial",
+  "font_cjk": "Microsoft YaHei",
+  "title_size_pt": 28,
+  "body_size_pt": 18,
+  "caption_size_pt": 12,
+  "colors": {
+    "title": "#1F2933",
+    "body": "#323F4B",
+    "accent": "#0072B2",
+    "muted": "#7B8794",
+    "background": "#FFFFFF"
+  },
+  "footer": {
+    "text": "",
+    "size_pt": 10,
+    "align": "center"
+  },
+  "page_number_rule": "封面与结尾页可免页码，其余连续编号",
+  "figure": {
+    "aspect_locked": true,
+    "max_width_in": 4.5
+  },
+  "export": {
+    "pdf": true,
+    "preview_dpi": 110
+  },
+  "usage": "IR.style 显式给值时以 IR 为准；本文件只提供默认值，跨题可直接复用。"
+}
