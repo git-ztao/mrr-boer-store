@@ -38,6 +38,7 @@ pptx_audit = load_module("pptx_audit", ROOT / "scripts" / "pptx_audit.py")
 specialized_check = load_module("specialized_check", ROOT / "scripts" / "specialized_check.py")
 deck_engine = load_module("deck_engine", ROOT / "scripts" / "deck_engine.py")
 render_audit = load_module("render_audit", ROOT / "scripts" / "render_audit.py")
+pptx_inspect = load_module("pptx_inspect", ROOT / "scripts" / "pptx_inspect.py")
 
 
 def fixture_json(name: str):
@@ -362,6 +363,207 @@ class DeckEngineTests(unittest.TestCase):
             record = json.loads((root / "edit.json").read_text(encoding="utf-8"))
             self.assertGreater(record["preservation"]["unchanged_common_part_count"], 0)
             self.assertEqual(Presentation(output).slides[0].shapes.title.text, "Synthetic edited claim")
+
+    def test_replace_image_preserves_picture_identity_notes_and_other_shapes(self):
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            plan = self.make_plan(root)
+            source = root / "source.pptx"
+            self.assertEqual(self.build(plan, source, "source"), 0)
+            from PIL import Image
+            from pptx import Presentation
+            prs = Presentation(source)
+            slide1 = prs.slides[0]
+            picture = next(shape for shape in slide1.shapes if shape.shape_type == 13)
+            picture.name = "Synthetic replace target"
+            c_nv_pr = picture._element.nvPicPr.cNvPr
+            c_nv_pr.set("descr", "Synthetic alt text")
+            c_nv_pr.set("title", "Synthetic title")
+            picture_id = picture.shape_id
+            other_before = [(shape.shape_id, shape.name, shape.text if shape.has_text_frame else None)
+                            for shape in slide1.shapes if shape.shape_id != picture_id]
+            notes2_before = prs.slides[1].notes_slide.notes_text_frame.text
+            prs.save(source)
+            with zipfile.ZipFile(source) as package:
+                old_media = next(name for name in package.namelist() if name.startswith("ppt/media/"))
+                old_media_bytes = package.read(old_media)
+            replacement = root / "replacement.png"
+            Image.new("RGB", (300, 120), (20, 120, 200)).save(replacement)
+            replacement_hash = hashlib.sha256(replacement.read_bytes()).hexdigest()
+            operations = root / "operations.json"
+            operations.write_text(json.dumps({
+                "target_slide_count": 2,
+                "operations": [{"op": "replace_image", "slide": 1, "shape": "Synthetic replace target",
+                                "path": str(replacement), "fit": "contain", "box_inches": [5.3, 1.7, 4.2, 4.4],
+                                "reason": "synthetic image replacement"}]
+            }), encoding="utf-8")
+            output = root / "replaced.pptx"
+            code = deck_engine.main(["edit", "--source", str(source), "--operations", str(operations),
+                                     "--output", str(output), "--change-log", str(root / "edit.json"),
+                                     "--audit", str(root / "edit-audit.json"), "--require-notes"])
+            self.assertEqual(code, 0)
+            record = json.loads((root / "edit.json").read_text(encoding="utf-8"))
+            self.assertEqual(record["slide_count"], 2)
+            change = record["changes"][0]
+            self.assertEqual(change["op"], "replace_image")
+            self.assertEqual(change["shape_id"], str(picture_id))
+            self.assertEqual(change["shape_name"], "Synthetic replace target")
+            self.assertEqual(change["alt_text"], {"descr": "Synthetic alt text", "title": "Synthetic title"})
+            self.assertEqual(change["old_media_part"], old_media)
+            self.assertEqual(change["old_media_sha256"], hashlib.sha256(old_media_bytes).hexdigest())
+            self.assertEqual(change["new_media_sha256"], replacement_hash)
+            self.assertNotEqual(change["old_media_part"], change["new_media_part"])
+            self.assertEqual(change["fit"], "contain")
+            container = deck_engine.inches_box([5.3, 1.7, 4.2, 4.4])
+            expected = deck_engine.contain_box((300, 120), container)
+            old_expected = deck_engine.contain_box((96, 64), container)
+            self.assertEqual(change["container_emu"], container)
+            self.assertEqual(change["fitted_box_emu"], expected)
+            self.assertEqual(change["original_box_emu"], old_expected)
+            self.assertEqual(change["crop"], "none present")
+            self.assertEqual(record["output"]["sha256"], hashlib.sha256(output.read_bytes()).hexdigest())
+            self.assertIn("ppt/slides/slide2.xml", record["preservation"]["unchanged_common_parts"])
+            with zipfile.ZipFile(output) as package:
+                names = set(package.namelist())
+                self.assertIn(change["new_media_part"], names)
+                self.assertIn(change["old_media_part"], names)
+                self.assertEqual(package.read(change["new_media_part"]), replacement.read_bytes())
+                self.assertEqual(package.read(change["old_media_part"]), old_media_bytes)
+            result = Presentation(output)
+            picture_after = next(shape for shape in result.slides[0].shapes if shape.shape_type == 13)
+            self.assertEqual(picture_after.shape_id, picture_id)
+            self.assertEqual(picture_after.name, "Synthetic replace target")
+            self.assertEqual(picture_after._element.nvPicPr.cNvPr.get("descr"), "Synthetic alt text")
+            self.assertEqual(picture_after._element.nvPicPr.cNvPr.get("title"), "Synthetic title")
+            self.assertEqual(picture_after.image.blob, replacement.read_bytes())
+            self.assertEqual(picture_after.image.size, (300, 120))
+            other_after = [(shape.shape_id, shape.name, shape.text if shape.has_text_frame else None)
+                           for shape in result.slides[0].shapes if shape.shape_id != picture_id]
+            self.assertEqual(other_after, other_before)
+            self.assertIn("Evidence:", result.slides[0].notes_slide.notes_text_frame.text)
+            self.assertEqual(result.slides[1].notes_slide.notes_text_frame.text, notes2_before)
+            audit = pptx_audit.audit_pptx(output, require_notes=True, strict_geometry=True)
+            self.assertTrue(audit["ok"], audit)
+            inventory = pptx_inspect.inspect_presentation(output)
+            self.assertEqual(hashlib.sha256(output.read_bytes()).hexdigest(), record["output"]["sha256"])
+            self.assertEqual(inventory["slide_count"], 2)
+            self.assertTrue(inventory["layout_catalog"])
+            self.assertTrue(inventory["layout_catalog"][0]["layouts"])
+            self.assertTrue(inventory["layout_catalog"][0]["layouts"][0]["placeholders"] is not None)
+            slide_inventory = inventory["slides"][0]
+            self.assertEqual(slide_inventory["layout_name"], Presentation(output).slides[0].slide_layout.name)
+            picture_record = next(item for item in slide_inventory["shapes"]
+                                  if item["name"] == "Synthetic replace target")
+            self.assertEqual(picture_record["id"], picture_id)
+            self.assertEqual(picture_record["picture"]["pixel_size"], [300, 120])
+            self.assertEqual(slide_inventory["has_notes"], True)
+
+    def test_replace_image_rejections_are_atomic(self):
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            plan = self.make_plan(root)
+            source = root / "source.pptx"
+            self.assertEqual(self.build(plan, source, "source"), 0)
+            from PIL import Image
+            from pptx import Presentation
+            replacement = root / "replacement.png"
+            Image.new("RGB", (120, 60), (200, 60, 30)).save(replacement)
+            prs = Presentation(source)
+            picture = next(shape for shape in prs.slides[0].shapes if shape.shape_type == 13)
+            picture.name = "Synthetic replace target"
+            prs.save(source)
+            duplicate_source = root / "duplicate-names.pptx"
+            second = prs.slides[0].shapes.add_picture(str(replacement), 1000000, 1000000, width=1000000)
+            second.name = picture.name
+            prs.save(duplicate_source)
+            package = deck_engine.Package.load(source)
+            snapshot = dict(package.parts)
+            title_name = Presentation(source).slides[0].shapes.title.name
+            cases = [
+                ({"op": "replace_image", "slide": 1, "shape": "Synthetic replace target",
+                  "path": str(root / "missing.png"), "fit": "contain"}, "does not exist"),
+                ({"op": "replace_image", "slide": 1, "shape": title_name,
+                  "path": str(replacement), "fit": "contain"}, "must be an existing picture"),
+                ({"op": "replace_image", "slide": 1, "shape": "Synthetic replace target",
+                  "path": str(replacement), "fit": "cover"}, "supports only"),
+                ({"op": "replace_image", "slide": 1, "shape": "Synthetic replace target",
+                  "path": str(replacement), "fit": "contain",
+                  "box_inches": [float("inf"), 1, 2, 2]}, "finite"),
+            ]
+            for operation, pattern in cases:
+                with self.subTest(pattern=pattern), self.assertRaisesRegex(deck_engine.EngineError, pattern):
+                    deck_engine.apply_operation(package, operation)
+                self.assertEqual(package.parts, snapshot)
+            duplicate_package = deck_engine.Package.load(duplicate_source)
+            duplicate_snapshot = dict(duplicate_package.parts)
+            with self.assertRaisesRegex(deck_engine.EngineError, "matched 2"):
+                deck_engine.apply_operation(duplicate_package, {
+                    "op": "replace_image", "slide": 1, "shape": "Synthetic replace target",
+                    "path": str(replacement), "fit": "contain"})
+            self.assertEqual(duplicate_package.parts, duplicate_snapshot)
+
+    def test_delete_slide_enforces_fixed_count_and_preserves_remaining_notes(self):
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            plan = self.make_plan(root)
+            source = root / "source.pptx"
+            self.assertEqual(self.build(plan, source, "source"), 0)
+            from pptx import Presentation
+            notes2 = Presentation(source).slides[1].notes_slide.notes_text_frame.text
+            operations = root / "delete.json"
+            operations.write_text(json.dumps({
+                "target_slide_count": 1,
+                "operations": [{"op": "delete_slide", "slide": 1, "reason": "synthetic fixed-count enforcement"}]
+            }), encoding="utf-8")
+            output = root / "one-slide.pptx"
+            code = deck_engine.main(["edit", "--source", str(source), "--operations", str(operations),
+                                     "--output", str(output), "--change-log", str(root / "delete-log.json"),
+                                     "--audit", str(root / "delete-audit.json"), "--require-notes"])
+            self.assertEqual(code, 0)
+            record = json.loads((root / "delete-log.json").read_text(encoding="utf-8"))
+            self.assertEqual(record["slide_count"], 1)
+            self.assertEqual(record["target_slide_count"], 1)
+            change = record["changes"][0]
+            self.assertEqual(change["op"], "delete_slide")
+            self.assertEqual(change["remaining_slides"], 1)
+            self.assertIn("ppt/slides/slide1.xml", change["deleted_parts"])
+            self.assertIn("ppt/notesSlides/notesSlide1.xml", change["deleted_parts"])
+            audit = pptx_audit.audit_pptx(output, require_notes=True, strict_geometry=True)
+            self.assertTrue(audit["ok"], audit)
+            self.assertEqual(audit["slide_count"], 1)
+            remaining = Presentation(output)
+            self.assertEqual(len(remaining.slides), 1)
+            self.assertEqual(remaining.slides[0].notes_slide.notes_text_frame.text, notes2)
+            self.assertEqual(record["output"]["sha256"], hashlib.sha256(output.read_bytes()).hexdigest())
+
+            mismatch = root / "mismatch.json"
+            mismatch.write_text(json.dumps({
+                "target_slide_count": 2,
+                "operations": [{"op": "delete_slide", "slide": 1, "reason": "synthetic mismatch"}]
+            }), encoding="utf-8")
+            failed_output = root / "should-not-exist.pptx"
+            failed_log = root / "mismatch-log.json"
+            code = deck_engine.main(["edit", "--source", str(source), "--operations", str(mismatch),
+                                     "--output", str(failed_output), "--change-log", str(failed_log),
+                                     "--audit", str(root / "mismatch-audit.json"), "--require-notes"])
+            self.assertEqual(code, 2)
+            self.assertFalse(failed_output.exists())
+            self.assertIn("target_slide_count mismatch",
+                          json.loads(failed_log.read_text(encoding="utf-8"))["error"])
+
+            last = root / "last.json"
+            last.write_text(json.dumps({"operations": [
+                {"op": "delete_slide", "slide": 1, "reason": "synthetic first"},
+                {"op": "delete_slide", "slide": 1, "reason": "synthetic last refusal"}
+            ]}), encoding="utf-8")
+            last_output = root / "no-slides.pptx"
+            last_log = root / "last-log.json"
+            code = deck_engine.main(["edit", "--source", str(source), "--operations", str(last),
+                                     "--output", str(last_output), "--change-log", str(last_log),
+                                     "--audit", str(root / "last-audit.json"), "--require-notes"])
+            self.assertEqual(code, 2)
+            self.assertFalse(last_output.exists())
+            self.assertIn("last slide", json.loads(last_log.read_text(encoding="utf-8"))["error"].lower())
 
     def test_adapt_to_actual_template_preserves_notes_and_media_and_changes_layout(self):
         with tempfile.TemporaryDirectory() as raw:

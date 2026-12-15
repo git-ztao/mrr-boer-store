@@ -4,10 +4,11 @@
 
 1. Parse `/input/case.json`; retain the original bytes and hash in the run log.
 2. Read `/input/task.md` and actual files under `/input/materials` and `/input/resources`.
-3. Inspect `environment/resources.yaml` where provided and probe only relevant executable/library availability.
-4. Locate the `output_contract` in the actual case. It may be a mapping, list, JSON string, or JSON-Schema-like object. Do not assume a fixed schema across cases. Preserve every original field name and declared type; when a contract declares `sources`/`uncertainty`/`change_records` with a non-array type, populate the declared shape instead of forcing arrays.
-5. Reconcile task prose and contract. If they conflict, do not silently choose: preserve mandatory contract keys, follow explicit task constraints, and record the ambiguity.
-6. Image-only slides/equations: keep the original picture, do not claim its internal text is editable, and use `pptx_engine.py edit` `add_textbox`/`set_notes` for native editable overlays when needed. Record the image-only boundary in evidence/uncertainties.
+3. Run `python scripts/pptx_inspect.py <actual-start.pptx-or-template.pptx> --json /app/work/inputs/inspect.json --full` on the real starting deck/template; use its exact layout names/`global_index`, placeholder `idx`/types/geometry, stable shape IDs/names, media/chart/table inventory and notes for plans and edit selectors. Never guess indices or selectors; a malformed file fails inspect with exit 2 and must be reported as `invalid_input`.
+4. Inspect `environment/resources.yaml` where provided and probe only relevant executable/library availability.
+5. Locate the `output_contract` in the actual case. It may be a mapping, list, JSON string, or JSON-Schema-like object. Do not assume a fixed schema across cases. Preserve every original field name and declared type; when a contract declares `sources`/`uncertainty`/`change_records` with a non-array type, populate the declared shape instead of forcing arrays.
+6. Reconcile task prose and contract. If they conflict, do not silently choose: preserve mandatory contract keys, follow explicit task constraints, and record the ambiguity.
+7. Image-only slides/equations: keep the original picture, do not claim its internal text is editable, and use `pptx_engine.py edit` `add_textbox`/`set_notes` for native editable overlays; use atomic `replace_image` to swap media in place and `delete_slide` only for an explicit fixed-count reduction with a logged reason. Record the image-only boundary in evidence/uncertainties.
 
 Never use the public challenge statement as a substitute for the case’s paper or starting deck.
 

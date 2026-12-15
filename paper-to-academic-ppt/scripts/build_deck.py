@@ -32,16 +32,22 @@ def resolve_asset(spec_dir, value):
     return path if path.is_absolute() else spec_dir / path
 
 
+def all_layouts(prs):
+    """Flatten layouts across every master in presentation order."""
+    return [layout for master in prs.slide_masters for layout in master.slide_layouts]
+
+
 def select_layout(prs, value):
+    layouts = all_layouts(prs)
     if is_int(value):
-        if value < 0 or value >= len(prs.slide_layouts):
-            raise ValueError(f"layout index {value} is out of range")
-        return prs.slide_layouts[value]
-    matches = [layout for layout in prs.slide_layouts if layout.name == value]
+        if value < 0 or value >= len(layouts):
+            raise ValueError(f"layout index {value} is out of range; available: {[x.name for x in layouts]}")
+        return layouts[value]
+    matches = [layout for layout in layouts if layout.name == value]
     if len(matches) > 1:
-        raise ValueError(f"layout name {value!r} is ambiguous; use its zero-based index")
+        raise ValueError(f"layout name {value!r} is ambiguous; use its zero-based global index")
     if not matches:
-        raise ValueError(f"layout named {value!r} not found; available: {[x.name for x in prs.slide_layouts]}")
+        raise ValueError(f"layout named {value!r} not found; available: {[x.name for x in layouts]}")
     return matches[0]
 
 
@@ -175,12 +181,19 @@ def remove_managed(slide):
             element.getparent().remove(element)
 
 
+def adaptation_output_positions(spec):
+    """Map one-based source slide numbers to actual output order after explicit drops."""
+    kept = sorted(slide["source_slide"] for slide in spec["slides"])
+    return {source_slide: position for position, source_slide in enumerate(kept, 1)}
+
+
 def evidence_rows(spec):
     adaptation = bool(spec["slides"]) and "source_slide" in spec["slides"][0]
+    positions = adaptation_output_positions(spec) if adaptation else {}
     for slide in spec["slides"]:
-        # Adaptation preserves physical source-slide order. Report the actual output
-        # position, not the order in which the mapping records were authored.
-        output_number = slide["source_slide"] if adaptation else slide["number"]
+        # Adaptation preserves physical source-slide order; report the actual output
+        # position (after any explicitly dropped source slides), not plan authoring order.
+        output_number = positions[slide["source_slide"]] if adaptation else slide["number"]
         base = [output_number, slide["id"]]
         claim = slide["claim"]
         yield base + ["claim", slide["id"] + ":claim", claim["text"], ";".join(claim["source_refs"]), "", ""]
@@ -265,23 +278,39 @@ def build(args):
     errors, warnings = validate(spec, args.spec.parent, args.spec.parent)
     if errors:
         raise ValueError("invalid deck spec: " + "; ".join(errors))
-    if args.template and args.starting_deck:
+    if args.starting_deck and args.template:
         raise ValueError("use either --template or --starting-deck, never both")
     source = args.starting_deck or args.template
     if source and Path(source).resolve() == Path(args.output).resolve():
         raise ValueError("output must not overwrite the template/starting deck")
     prs = Presentation(str(source)) if source else Presentation()
     adaptation = bool(args.starting_deck)
+    dropped_specs = spec.get("dropped_source_slides", [])
+    if not adaptation and dropped_specs:
+        raise ValueError("dropped_source_slides is only valid with --starting-deck; new decks are built from the fixed slide plan")
+    dropped_map = {item["source_slide"]: item["reason"] for item in dropped_specs}
+    dropped_record = []
     layout_records = []
     template_removal = None
     slide_width_in, slide_height_in = prs.slide_width / EMU_PER_INCH, prs.slide_height / EMU_PER_INCH
+    output_positions = {}
     if adaptation:
-        if len(prs.slides) != spec["slide_count"]:
-            raise ValueError(f"starting deck has {len(prs.slides)} slides but fixed spec requires {spec['slide_count']}; no silent deletion/addition")
-        expected = set(range(1, len(prs.slides) + 1))
-        actual = {slide.get("source_slide") for slide in spec["slides"]}
-        if actual != expected:
-            raise ValueError("adaptation requires one-to-one source_slide mapping covering every source slide")
+        total_source = len(prs.slides)
+        if total_source != spec["slide_count"] + len(dropped_map):
+            raise ValueError(
+                f"starting deck has {total_source} slides but fixed spec requires "
+                f"{spec['slide_count']} kept plus {len(dropped_map)} dropped; no silent deletion/addition")
+        kept_sources = {slide.get("source_slide") for slide in spec["slides"]}
+        if None in kept_sources or len(kept_sources) != len(spec["slides"]):
+            raise ValueError("adaptation requires one-to-one source_slide mapping with unique positive source slides")
+        overlap = sorted(kept_sources & set(dropped_map))
+        if overlap:
+            raise ValueError(f"source slides {overlap} cannot be both adapted and dropped")
+        expected = set(range(1, total_source + 1))
+        if kept_sources | set(dropped_map) != expected:
+            raise ValueError("adaptation requires every source slide to be kept or explicitly dropped; "
+                             f"covered={sorted(kept_sources | set(dropped_map))}, source slides=1..{total_source}")
+        output_positions = adaptation_output_positions(spec)
         work = [(slide_spec, prs.slides[slide_spec["source_slide"] - 1]) for slide_spec in spec["slides"]]
     else:
         if len(prs.slides):
@@ -388,6 +417,7 @@ def build(args):
         citation_size = set_single_text(citation, citation_text, 9, 9, Pt)
         notes_mode = set_notes(slide, slide_spec["notes"]["text"])
         layout_records.append({"slide": slide_spec.get("source_slide") if adaptation else slide_spec["number"],
+                               "output_slide": output_positions.get(slide_spec.get("source_slide")) if adaptation else slide_spec["number"],
                                "plan_slide": slide_spec["number"], "id": slide_spec["id"],
                                "source_slide": slide_spec.get("source_slide"),
                                "layout": slide.slide_layout.name, "notes_mode": notes_mode,
@@ -395,6 +425,13 @@ def build(args):
                                "title_font_pt": title_size, "body_fonts_pt": body_sizes,
                                "body_box": body_box, "citation_box": citation_box,
                                "citation_font_pt": citation_size, "figures": figure_records})
+    if adaptation and dropped_map:
+        slide_ids = list(prs.slides._sldIdLst)
+        for source_number in sorted(dropped_map):
+            slide_id = slide_ids[source_number - 1]
+            prs.part.drop_rel(slide_id.rId)
+            prs.slides._sldIdLst.remove(slide_id)
+        dropped_record = [{"source_slide": number, "reason": dropped_map[number]} for number in sorted(dropped_map)]
     args.output.parent.mkdir(parents=True, exist_ok=True)
     prs.save(str(args.output))
     evidence = args.evidence or args.output.with_suffix(".evidence.csv")
@@ -408,6 +445,7 @@ def build(args):
               "source_mode": "starting_deck" if adaptation else "template" if args.template else "default",
               "source_sha256": sha256(source) if source else None,
               "template_slides_removed": template_removal,
+              "dropped_source_slides": dropped_record,
               "output_sha256": sha256(args.output), "slides": layout_records, "warnings": warnings,
               "rendered": False, "scientific_correctness": "not_certified_by_builder",
               "visual_quality": "requires_actual_renderer_and_inspection"}

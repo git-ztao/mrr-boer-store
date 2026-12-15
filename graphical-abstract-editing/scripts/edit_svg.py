@@ -81,16 +81,24 @@ def replace_text(element, operation):
     minimum = float(operation.get("min_size", 9))
     lines, size = fit_text(value, width, height, base, minimum)
     before = string_text(element)
+    tspan_ids = [child.get("id") for child in list(element) if child.tag.endswith("tspan") and child.get("id")]
     for child in list(element):
         element.remove(child)
     x = element.get("x", "0")
-    for index, line in enumerate(lines):
-        node = ET.SubElement(element, f"{{{SVG}}}tspan", {"x": x, "dy": "0" if index == 0 else str(size * 1.2)})
+    # Keep original tspan IDs (for example IDs added by svg_inspect.py) stable;
+    # extra empty tspans preserve IDs when the replacement needs fewer lines.
+    line_count = max(len(lines), len(tspan_ids))
+    for index in range(line_count):
+        line = lines[index] if index < len(lines) else ""
+        attrs = {"x": x, "dy": "0" if index == 0 else str(size * 1.2)}
+        if index < len(tspan_ids):
+            attrs["id"] = tspan_ids[index]
+        node = ET.SubElement(element, f"{{{SVG}}}tspan", attrs)
         node.text = line
     element.set("font-size", str(size))
     element.set("data-font-size", str(size))
     return {"before": before, "after": value, "fitted_lines": lines, "font_size": size,
-            "source_refs": operation["source_refs"]}
+            "source_refs": operation["source_refs"], "preserved_tspan_ids": tspan_ids}
 
 
 def set_attributes(element, operation):
@@ -168,14 +176,20 @@ def main(argv=None):
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--change-log", type=Path, required=True)
     args = parser.parse_args(argv)
+    if args.change_log.resolve() in {args.source.resolve(), args.output.resolve()}:
+        print(json.dumps({"ok": False, "error": "change log path must differ from source and output"}, ensure_ascii=False),
+              file=sys.stderr)
+        return 2
+    output_written = False
     try:
         report = edit(args.source, args.operations, args.output)
+        output_written = True
         write_json(args.change_log, report)
         print(json.dumps({"ok": True, "output": str(args.output), "change_log": str(args.change_log)}, ensure_ascii=False))
         return 0
     except (OSError, UnicodeError, json.JSONDecodeError, EditError, ValueError) as exc:
         write_json(args.change_log, {"schema_version": "1.0", "status": "failed", "error": str(exc),
-                                     "output_written": args.output.exists()})
+                                     "output_written": output_written})
         print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False), file=sys.stderr)
         return 2
 

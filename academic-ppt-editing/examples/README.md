@@ -4,11 +4,13 @@
 
 ```bash
 python examples/make_synthetic.py /app/work/synthetic
+python scripts/pptx_inspect.py /app/work/synthetic/synthetic-template.pptx --json /app/work/synthetic/template-inspect.json --full
+python scripts/pptx_inspect.py /app/work/synthetic/synthetic-start.pptx --json /app/work/synthetic/start-inspect.json --full
 python scripts/pptx_engine.py build --plan /app/work/synthetic/build-plan.json --output /app/work/synthetic/built.pptx --change-log /app/work/synthetic/build-changes.json --audit /app/work/synthetic/build-audit.json --require-notes
 python scripts/pptx_engine.py edit --source /app/work/synthetic/synthetic-start.pptx --operations /app/work/synthetic/edits.json --output /app/work/synthetic/edited.pptx --change-log /app/work/synthetic/edit-changes.json --audit /app/work/synthetic/edit-audit.json --require-notes
 ```
 
-The generated build plan uses the real target layout, explicit non-overlapping body/image geometry, proportional containment, native notes, and alternative text. It is an executable interface example, not a formal-case output.
+The generated build plan uses real inspected target layouts, explicit non-overlapping body/image geometry, proportional containment, native notes, and alternative text. Inspect JSON reports the starting deck's stable shape IDs/names (for example the synthetic notes and picture on slide 2), which must be used for `replace_image`/`delete_slide` operations rather than guessed names. `replace_image` swaps an existing picture's media atomically with proportional contain and preserved shape ID/name/alt text/notes; `delete_slide` (or adapt `drop_slides` with reasons) is the explicit orphan-safe way to satisfy a smaller fixed slide count. It is an executable interface example, not a formal-case output.
 
 Export the selected PPTX itself to a fresh version directory:
 

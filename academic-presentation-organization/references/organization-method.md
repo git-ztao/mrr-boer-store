@@ -76,6 +76,8 @@ Allocate time according to claim complexity and audience need, then test feasibi
 
 When slide count is fixed, title, section dividers, conclusion, and backup pages all count unless the case says otherwise. Avoid empty section dividers that consume time without advancing the argument. If required content cannot fit readably, report the constraint conflict rather than pretending the plan is feasible.
 
+For executable decks, enforce that count at the artifact boundary as well as in the plan: `build` checks generated slides against the plan's pages and `brief.slide_count`/`target_slide_count`; `edit` accepts `delete_slide` operations plus `target_slide_count` and refuses to save a mismatch; `adapt` preserves source slide count and rejects a conflicting target. Inspect the actual starting deck with `pptx_inspect.py` before choosing slides or shape selectors, and keep a snapshot because deletions/replacements change the package.
+
 ## 6. Speaker notes and Q&A
 
 Notes should contain a short spoken opening, explanation of the evidence, caveat/uncertainty, transition, and timing cue. They should not be a second wall of text or an exact duplicate of visible bullets. Numbers and terms must match the slide.

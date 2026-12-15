@@ -69,16 +69,26 @@ def file_hash(data):
 
 
 def template_layout_parts(archive, presentation_part="ppt/presentation.xml"):
-    master = related_part(archive, presentation_part, "slideMaster")
-    if not master:
+    """Flatten layouts across all masters in presentation order (matches builder indices)."""
+    names = set(archive.namelist())
+    if presentation_part not in names:
         return []
-    rels = relationships(archive, master)
-    root = xml(archive, master)
+    root = xml(archive, presentation_part)
+    rels = relationships(archive, presentation_part)
     result = []
-    for node in root.findall(".//p:sldLayoutId", NS):
+    for node in root.findall("p:sldMasterIdLst/p:sldMasterId", NS):
         rid = node.get("{%s}id" % NS["r"])
-        if rid in rels:
-            result.append(rels[rid][0])
+        if rid not in rels:
+            continue
+        master = rels[rid][0]
+        if master not in names:
+            continue
+        mrels = relationships(archive, master)
+        mroot = xml(archive, master)
+        for layout_node in mroot.findall("p:sldLayoutIdLst/p:sldLayoutId", NS):
+            layout_rid = layout_node.get("{%s}id" % NS["r"])
+            if layout_rid in mrels:
+                result.append(mrels[layout_rid][0])
     return result
 
 
@@ -205,10 +215,11 @@ def audit(pptx, spec, assets_root=None):
         details = []
         template_layouts = template_layout_parts(archive)
         adaptation = bool(spec["slides"]) and "source_slide" in spec["slides"][0]
-        slide_specs = {
-            (slide["source_slide"] if adaptation else index + 1): slide
-            for index, slide in enumerate(spec["slides"])
-        }
+        if adaptation:
+            ordered_specs = sorted(spec["slides"], key=lambda item: item.get("source_slide", 0))
+            slide_specs = {index + 1: slide for index, slide in enumerate(ordered_specs)}
+        else:
+            slide_specs = {index + 1: slide for index, slide in enumerate(spec["slides"])}
         for index, part in enumerate(order):
             slide_spec = slide_specs.get(index + 1)
             if slide_spec is None:

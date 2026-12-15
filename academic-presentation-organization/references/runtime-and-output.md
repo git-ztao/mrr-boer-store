@@ -4,10 +4,10 @@
 
 The official budget is 64 model requests, 900 s, and 16384 tokens per response. In official case execution the primary executable route is **`deck_engine.py` → `render_audit.py` → `contract_guard.py`**:
 
-1. inspect `/input/case.json`, `/input/task.md`, actual materials/resources, the supplied template PPTX (masters/layouts/placeholders), any starting deck, images, and the original `output_contract`;
+1. inspect `/input/case.json`, `/input/task.md`, actual materials/resources, the supplied template PPTX (masters/layouts/placeholders), any starting deck, images, and the original `output_contract`; run `pptx_inspect.py <file> --json <inventory.json> --full` to capture real layout names/indices, placeholder types/idx/geometry, slide shape IDs/names/boxes/text/media and notes presence;
 2. `python scripts/contract_guard.py scaffold --case /input/case.json --result /app/output/result.json` for an early honest `partial` result preserving every contract field;
 3. write the constrained narrative plan (exact audience, fixed slide count, exact duration sum, one claim per page, source locators, notes, transitions, actual template/layout, real images);
-4. `python scripts/deck_engine.py build --plan ... --output /app/output/presentation.pptx --change-log ... --audit ... --require-notes` using the actual template/layouts, or `deck_engine.py edit` / `adapt` when an actual supplied starting deck must be preserved;
+4. `python scripts/deck_engine.py build --plan ... --output /app/output/presentation.pptx --change-log ... --audit ... --require-notes` using the actual template/layouts, or after `pptx_inspect.py` on the starting deck use `deck_engine.py edit` / `adapt` when an actual supplied starting deck must be preserved. `edit` supports atomic `replace_image` and `delete_slide` with `target_slide_count` enforcement; `build`/`adapt` reject a conflicting target count;
 5. `python scripts/render_audit.py render /app/output/presentation.pptx --output-dir /app/output --work-dir /app/work/render --log /app/output/render-log.json --inspection-template /app/work/inspection.json` for real LibreOffice/`pdftoppm` PDF + per-slide PNGs (or an honest failure log when tools are absent);
 6. open the actual PNGs, then record attributed per-slide observations in the inspection JSON (keep `not_reviewed` if not actually inspected), optionally run `render_audit.py check`;
 7. fill every original contract field and current hashes, set truthful status, optionally run `contract_guard.py validate`, and stop.
@@ -62,6 +62,45 @@ Unless the original contract specifies another structure:
 Title/agenda pages may have empty scientific sources only when their text is purely logistical. Mark such roles clearly; never supply a dummy locator. All result, method, limitation, and conclusion claims require locators. `seconds` must be nonnegative integers and slide numbers contiguous from 1.
 
 For executable deck construction, top-level fields also support `template` (actual PPTX path), `default_layout`, `qa_path`, `min_font_pt`, and `on_overflow`. Each page supports `layout`, `title`, `visible_support` (string array), `body_placeholder`, `title_fit`, `body_fit`, and `images`. An image record contains a real `path`, `fit: "contain"`, and either `box_inches: [left, top, width, height]` or an actual `placeholder`. Relative template/image/Q&A paths resolve against the narrative plan, not the caller's working directory. The builder turns `primary_claim` into the title unless `title` is present and appends evidence, transition, seconds, and `page_id` to embedded notes. `deck_engine.py build` validates this interface and writes a change log and OOXML audit. For source-preserving starting decks, use `edit`/`adapt`; `build` intentionally removes template example slides and is not a preservation claim.
+
+## Starting-deck inspection and edit operations
+
+Run `pptx_inspect.py` on every supplied template and starting deck before constructing a plan or operations file. Its JSON records `/app/work`-local source path/hash/bytes, slide size/aspect, every master/layout with zero-based layout index, exact layout name, placeholder `idx`/`type`/`name`/geometry, and per-slide layout/master, shape `id`/`name`/type/box/text/table/chart/picture/placeholder info and notes presence. Use unique shape IDs first and names only when unique; layout selectors use exact unique names or zero-based indices from the actual catalog. The inventory is structural only and does not certify rendered fit or science.
+
+`deck_engine.py edit` takes an object with `operations` and optional `target_slide_count` (positive integer). Operations may include the existing text/fit/move/add-image/remove/notes operations plus:
+
+```json
+{
+  "target_slide_count": 2,
+  "operations": [
+    {
+      "op": "replace_image",
+      "slide": 1,
+      "shape": "Unique picture name or numeric shape ID",
+      "path": "/app/work/new-figure.png",
+      "fit": "contain",
+      "box_inches": [1.0, 1.5, 4.0, 4.0],
+      "reason": "Source-attributed figure replacement",
+      "source_ids": ["S1"]
+    },
+    {
+      "op": "delete_slide",
+      "slide": 3,
+      "reason": "Fixed eight-slide target requires removing backup slide",
+      "source_ids": ["S1"]
+    }
+  ]
+}
+```
+
+`replace_image` requirements and behavior:
+
+- Target must be an existing picture (`p:pic`) selected by a unique ID or name. Missing paths, non-picture targets, duplicate-name matches, unsupported fit, non-finite/overflowing box values and unreadable images fail before any package mutation.
+- Only proportional `fit: "contain"` is supported; crop/fill/stretch are rejected instead of applied silently. The contain box is explicit `box_inches` when provided, otherwise the picture’s existing frame. `crop` reports whether a stale `srcRect` was removed (always cleared to avoid silently cropping new media); a linked-image attribute is removed in favor of the new embedded media.
+- The new bitmap is copied to a collision-free `ppt/media/...` part with a new relationship; only this picture’s `a:blip/@r:embed` changes. The `p:pic` element, its parent/group, shape ID, name, alt-text (`descr`/`title`), and the old media part (for other references) remain. The change record includes `old_media_part`/`old_media_sha256`, `new_media_part`/`new_media_sha256`, old/new relationship IDs, `original_box_emu`, `container_emu`, `fitted_box_emu`, fit/crop state and preserved identity fields.
+- On any failure the in-memory package is restored, so the command writes no partial PPTX.
+
+`delete_slide` removes one 1-based slide from presentation order and its presentation relationship. It refuses deleting the last slide, removes owned notes-slide parts/relationships and `[Content_Types]` overrides for deleted XML parts, and refuses if another non-notes part still references the slide. Media/chart/embedded parts that may be shared are retained as unreferenced package parts rather than risking removal of live assets. `target_slide_count` is checked after all operations; a mismatch fails before saving. Operations are sequential, so later `slide` numbers refer to the deck after earlier deletions. `adapt` never adds/deletes slides; a conflicting `target_slide_count` is rejected. `build` validates the generated slide count against plan slides and `brief.slide_count`/`target_slide_count`.
 
 ## Q&A and evidence mapping
 

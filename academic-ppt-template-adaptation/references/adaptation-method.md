@@ -4,13 +4,13 @@
 
 Keep three distinct inventories: source deck/content, target template, adapted output. Hash all supplied files and never overwrite them. The source establishes scientific content and original object identities; the target establishes design/inheritance rules; the output is the only delivery candidate.
 
-Inventory OPC package parts: presentation/slide size, slides and relationships, layouts, masters, themes, notes, media, charts, embedded workbooks, fonts, and content types. Record actual part names rather than assuming `slideLayout1.xml` is the desired layout.
+Inventory OPC package parts: presentation/slide size, slides and relationships, layouts, masters, themes, notes, media, charts, embedded workbooks, fonts, and content types. Record actual part names rather than assuming `slideLayout1.xml` is the desired layout. Run `python scripts/pptx_inspect.py <source.pptx-or-template.pptx> --json <inspect.json> --full` on both decks and use its exact master/layout names + `global_index`, placeholder `idx`/types/geometry, stable shape IDs/names, and media/chart/table inventory to plan adaptation; never guess layout indices or object selectors.
 
 For every source slide, preserve a content signature: visible scientific text, notes, figure/table identities, image relationship targets, source citations, and editable object counts. Compare it after migration. Text extraction order is not necessarily reading order, so use shape coordinates and visual inspection as well.
 
 ## 2. Real inheritance and layout mapping
 
-Use `scripts/pptx_engine.py adapt` with the schema in `engine-schema.md` for the actual migration. It imports target dependency graphs and rewires source-slide layout relationships without rebuilding unrelated source objects. Inspect its emitted map/audit and augment them with content/evidence roles; a command does not replace rendered review.
+Use `scripts/pptx_engine.py adapt` with the schema in `engine-schema.md` for the actual migration. It imports target dependency graphs and rewires source-slide layout relationships without rebuilding unrelated source objects. Inspect its emitted map/audit and augment them with content/evidence roles; a command does not replace rendered review. To replace figure media atomically use `edit` with `replace_image` (stable `p:pic` ID/unique name, proportional contain, preserved ID/name/alt text/notes, hashes and geometry recorded) before or after `adapt`. When a smaller fixed slide count is required, list excluded source slides in `drop_slides` with reasons (or run `edit` `delete_slide` on the adapted snapshot); deletion is OPC-level and prunes only parts exclusively owned by dropped slides, keeping shared media and remaining slides/notes intact.
 
 A valid slide normally relates to a slide layout, which relates to a slide master, which relates to a theme. Record this chain from relationship files. Creating similarly colored text boxes does not establish inheritance.
 

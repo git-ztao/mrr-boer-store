@@ -328,8 +328,37 @@ def validate(spec, assets_root=None, spec_dir=None):
             errors.append("source_slide: either every slide is mapped for adaptation or none")
         if len(source_slides) != len(set(source_slides)):
             errors.append("source_slide: one-to-one mapping required; duplicates found")
-        if is_int(slide_count) and any(x > slide_count for x in source_slides):
-            errors.append("source_slide: exceeds fixed slide count")
+    dropped = spec.get("dropped_source_slides", [])
+    dropped_slides = []
+    if not isinstance(dropped, list):
+        errors.append("dropped_source_slides: list required")
+        dropped = []
+    else:
+        for i, item in enumerate(dropped):
+            dpath = f"dropped_source_slides[{i}]"
+            if not isinstance(item, dict):
+                errors.append(f"{dpath}: object with source_slide and reason required")
+                continue
+            value = item.get("source_slide")
+            if not is_int(value) or value <= 0:
+                errors.append(f"{dpath}.source_slide: positive one-based integer required")
+            elif value in dropped_slides:
+                errors.append(f"{dpath}.source_slide: duplicate dropped source slide {value}")
+            else:
+                dropped_slides.append(value)
+            if not str(item.get("reason", "")).strip():
+                errors.append(f"{dpath}.reason: explicit reason required for dropping a source slide")
+    if dropped_slides and not source_slides:
+        errors.append("dropped_source_slides: only valid when every kept slide maps source_slide for starting-deck adaptation")
+    if dropped_slides:
+        overlap = sorted(set(dropped_slides) & set(source_slides))
+        if overlap:
+            errors.append(f"dropped_source_slides: source slides {overlap} cannot also be adapted")
+        if is_int(slide_count) and any(x > slide_count + len(dropped_slides)
+                                       for x in list(source_slides) + dropped_slides):
+            errors.append("source_slide: exceeds fixed slide count plus dropped_source_slides")
+    elif is_int(slide_count) and any(x > slide_count for x in source_slides):
+        errors.append("source_slide: exceeds fixed slide count")
     if isinstance(duration, (int, float)) and not isinstance(duration, bool) and math.isfinite(duration) and seconds_total > duration * 60:
         errors.append("slides.seconds: allocated time exceeds duration_minutes")
     elif seconds_total == 0:

@@ -66,7 +66,7 @@ Use native editable tables for small supplied tables. For large tables, select o
 
 ## 5. Editable OOXML practice
 
-Use the JSON-driven `scripts/pptx_engine.py build` or `edit` command documented in `engine-schema.md` for actual slide objects. Its local editor retains unmodified package-member bytes and logs the exact changes; its text-fit result remains an estimate pending rendered inspection.
+Use the JSON-driven `scripts/pptx_engine.py build` or `edit` command documented in `engine-schema.md` for actual slide objects. Run `python scripts/pptx_inspect.py <actual-start.pptx> --json <start-inspect.json> --full` first and copy exact layout names/indices, placeholder `idx`/types/geometry, and stable shape IDs/unique names into plans; do not guess selectors. Its local editor retains unmodified package-member bytes and logs the exact changes; its text-fit result remains an estimate pending rendered inspection. `replace_image` swaps one `p:pic`'s embedded media atomically (preserving shape ID/name/alt text/notes, proportional contain, old/new hashes and geometry, shared media retained); `delete_slide` removes one explicitly justified slide at OPC level and prunes only parts it exclusively owned. Both refuse unsafe/ambiguous inputs without writing an output.
 
 A `.pptx` is an OPC ZIP package. Before editing, inventory `ppt/presentation.xml`, slide relationships, `slideLayouts`, `slideMasters`, `theme`, notes, media, and content types. Add slides through an actual target layout. A visually similar rectangle with a text box does not establish placeholder or layout inheritance.
 

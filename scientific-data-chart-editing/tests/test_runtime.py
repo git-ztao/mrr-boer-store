@@ -184,6 +184,97 @@ class TextWrapRegressionTests(unittest.TestCase):
         self.assertEqual(wrap_text("科研 process", 400, 16), ["科研 process"])
 
 
+class SvgInspectTests(unittest.TestCase):
+    def test_inventory_and_derived_id_copy_then_sparse_edit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            source = work / "original.svg"
+            source.write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">\n'
+                '  <rect x="0" y="0" width="200" height="100" fill="#ffffff"/>\n'
+                '  <text x="10" y="20" font-size="14">Original title</text>\n'
+                '  <circle cx="60" cy="60" r="8" fill="#0072B2"/>\n'
+                '</svg>\n', encoding="utf-8")
+            original_hash = sha(source)
+            inventory = work / "inventory.json"
+            working = work / "working.svg"
+            inspected = subprocess.run([
+                sys.executable, str(SCRIPTS / "svg_inspect.py"), "--source", str(source),
+                "--report", str(inventory), "--output-with-ids", str(working),
+            ], capture_output=True, text=True)
+            self.assertEqual(inspected.returncode, 0, inspected.stdout + inspected.stderr)
+            self.assertEqual(sha(source), original_hash)
+            report = json.loads(inventory.read_text(encoding="utf-8"))
+            self.assertEqual(report["status"], "ok")
+            self.assertEqual(report["counts"]["missing_ids"], {"rect": 1, "text": 1, "circle": 1})
+            assigned = {item["tag"]: item["id"] for item in report["derived_copy"]["assigned_ids"]}
+            self.assertEqual(assigned, {"rect": "sci-rect-0001", "text": "sci-text-0001", "circle": "sci-circle-0001"})
+            self.assertEqual(report["derived_copy"]["sha256"], sha(working))
+            self.assertIn('id="sci-text-0001"', working.read_text(encoding="utf-8"))
+            # Re-running produces deterministic IDs for the unlabelled source.
+            second_working = work / "working2.svg"
+            second_report = work / "inventory2.json"
+            inspected_again = subprocess.run([
+                sys.executable, str(SCRIPTS / "svg_inspect.py"), "--source", str(source),
+                "--report", str(second_report), "--output-with-ids", str(second_working),
+            ], capture_output=True, text=True)
+            self.assertEqual(inspected_again.returncode, 0, inspected_again.stdout + inspected_again.stderr)
+            self.assertEqual(working.read_bytes(), second_working.read_bytes())
+
+            edits = work / "edits.json"
+            write_json(edits, [{"id": assigned["text"], "text": "Source-supported title",
+                                "reason": "synthetic edit", "source_ids": ["synthetic"], "actor": "agent"}])
+            edited = work / "edited.svg"
+            edit_report = work / "edit-report.json"
+            applied = subprocess.run([
+                sys.executable, str(SCRIPTS / "edit_svg.py"), "--source", str(working),
+                "--operations", str(edits), "--output", str(edited), "--report", str(edit_report),
+            ], capture_output=True, text=True)
+            self.assertEqual(applied.returncode, 0, applied.stdout + applied.stderr)
+            self.assertEqual(working.read_bytes(), (work / "working.svg").read_bytes())
+            self.assertEqual(sha(working), report["derived_copy"]["sha256"])
+            self.assertIn(">Source-supported title<", edited.read_text(encoding="utf-8"))
+            edit_data = json.loads(edit_report.read_text(encoding="utf-8"))
+            self.assertEqual(edit_data["status"], "pass")
+            self.assertEqual(edit_data["source_sha256"], sha(working))
+            self.assertEqual(edit_data["output_sha256"], sha(edited))
+            # the derived original and edited copy both keep valid unique IDs
+            final_inventory = work / "final-inventory.json"
+            final = subprocess.run([
+                sys.executable, str(SCRIPTS / "svg_inspect.py"), "--source", str(edited),
+                "--report", str(final_inventory),
+            ], capture_output=True, text=True)
+            self.assertEqual(final.returncode, 0, final.stdout + final.stderr)
+            final_report = json.loads(final_inventory.read_text(encoding="utf-8"))
+            self.assertEqual(final_report["counts"]["missing_ids"], {})
+
+    def test_duplicate_ids_and_same_output_are_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            duplicate = work / "duplicate.svg"
+            duplicate.write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg"><rect id="a" width="1" height="1"/>'
+                '<rect id="a" width="1" height="1"/></svg>\n', encoding="utf-8")
+            report = work / "report.json"
+            failed = subprocess.run([
+                sys.executable, str(SCRIPTS / "svg_inspect.py"), "--source", str(duplicate),
+                "--report", str(report),
+            ], capture_output=True, text=True)
+            self.assertEqual(failed.returncode, 2)
+            self.assertIn("duplicate SVG ids", failed.stderr)
+            self.assertEqual(json.loads(report.read_text(encoding="utf-8"))["status"], "failed")
+            simple = work / "simple.svg"
+            simple.write_text('<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>\n', encoding="utf-8")
+            before = simple.read_bytes()
+            same = subprocess.run([
+                sys.executable, str(SCRIPTS / "svg_inspect.py"), "--source", str(simple),
+                "--output-with-ids", str(simple),
+            ], capture_output=True, text=True)
+            self.assertEqual(same.returncode, 2)
+            self.assertIn("--output-with-ids must differ from --source", same.stderr)
+            self.assertEqual(simple.read_bytes(), before)
+
+
 class RenderSvgTests(unittest.TestCase):
     @unittest.skipUnless(HAS_RENDERER, "No SVG renderer available in this test runtime")
     def test_render_svg_updates_chart_mapping_and_validates(self):

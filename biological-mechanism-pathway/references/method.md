@@ -4,7 +4,7 @@ This method implements the contest workorder `biological_mechanism_pathway`. The
 
 ## Runtime quick path
 
-Official cases run with 64 requests, 900 seconds, and 16384 tokens/response. Use `scripts/contract_guard.py scaffold` to create an honest `partial` `result.json` shell from the actual `output_contract` as soon as the case is read (it refuses to overwrite an existing result), then preserve a supplied editable SVG or build from primary sources. Before rendering, create `provenance.json` with `sources`, `elements`, `changes`, and `exports: []`, then run `scripts/render_svg.py --svg ... --pdf ... --provenance ... --report ...`; `--renderer auto` tries PyMuPDF, CairoSVG, Inkscape, rsvg-convert, and Playwright-Chromium in order. Do not wait for or install a missing renderer. Inspect actual previews and record honest observations, then finalize with `contract_guard.py validate --case ... --result ... --output-root /app/output` and stop. Builder warnings (`--strict` is optional and returns 2 after writing the SVG) and advanced validator failures should be recorded in `validation.json`/`result.json` limitations rather than blocking usable SVG/PDF/PNG deliverables; use `partial` when required biology or exports remain unresolved. `python -m unittest discover -s tests -v` is for authors/CI only, is not required during official case execution, and must not block delivery.
+Official cases run with 64 requests, 900 seconds, and 16384 tokens/response. Use `scripts/contract_guard.py scaffold` to create an honest `partial` `result.json` shell from the actual `output_contract` as soon as the case is read (it refuses to overwrite an existing result), then preserve a supplied editable SVG (inspect it first with `scripts/svg_inspect.py`; create a derived working copy with `--output-with-ids` when targets lack stable IDs, keeping the original source untouched) or build from primary sources. Before rendering, create `provenance.json` with `sources`, `elements`, `changes`, and `exports: []`, then run `scripts/render_svg.py --svg ... --pdf ... --provenance ... --report ...`; `--renderer auto` tries PyMuPDF, CairoSVG, Inkscape, rsvg-convert, and Playwright-Chromium in order. Do not wait for or install a missing renderer. Inspect actual previews and record honest observations, then finalize with `contract_guard.py validate --case ... --result ... --output-root /app/output` and stop. Builder warnings (`--strict` is optional and returns 2 after writing the SVG) and advanced validator failures should be recorded in `validation.json`/`result.json` limitations rather than blocking usable SVG/PDF/PNG deliverables; use `partial` when required biology or exports remain unresolved. `python -m unittest discover -s tests -v` is for authors/CI only, is not required during official case execution, and must not block delivery.
 
 ## 1. Evidence units: entity, edge, location, encoding
 
@@ -106,11 +106,34 @@ For transport known to cross a compartment boundary, set `crosses_compartment=tr
 
 ## 4. Source-preserving editing
 
-Hash the original and copy it to work. Inventory object IDs, text, edges, and groups. Record each change with `object_id`, `field`, `before`, `after`, `reason`, `source_ids`, and actor (`human` only for an observed human action). A requested label/style edit must not silently change relation, direction, compartment, or data encoding. Preserve unrelated objects and verify with before/after inventories.
+Hash the original, copy it to `/app/work`, and keep the original file untouched. Inspect the working copy first:
 
-Use `scripts/edit_svg.py --source original.svg --operations edits.json --output edited.svg --report edit-report.json` for sparse source-span edits. Operations contain either `{"id":"...","text":"..."}` or `{"id":"...","attribute":"stroke","value":"..."}`, with optional `reason`, `source_ids`, and `actor`; attribute removal is `"remove":true`. The tool preserves unrelated UTF-8 bytes, escapes XML, writes atomically, records source/output SHA-256 and before/after changes, and rejects source=output, duplicate/missing IDs, stable-ID replacement, overlapping edits, and implicit edits to text with child markup. Use a leaf `<text>` target or rebuild builder output from spec. Geometry/style changes still require biological topology and routing review.
+```bash
+python scripts/svg_inspect.py --source /app/work/source.svg --report /app/work/svg-inventory.json
+```
 
-Do not turn labels into paths or replace the diagram with a raster screenshot. If only PDF/PNG exists, label the editable output as a reconstruction and list unresolved fonts/layers/topology. Re-render all exports after every edit and update hashes.
+The inventory reports source path/SHA-256/bytes, root width/height/viewBox/id, counts (elements, texts, text_spans, other_shapes, groups, ids, missing_ids), text records (`child_tags`, `has_tspan_children`), `<tspan>` span records, shapes, groups, and guidance. If targets lack stable IDs, create a **derived working copy** instead of editing the original or inventing selectors:
+
+```bash
+python scripts/svg_inspect.py --source /app/work/source.svg \
+  --output-with-ids /app/work/source-with-ids.svg --report /app/work/svg-inventory.json
+```
+
+`--output-with-ids` adds deterministic IDs (`sci-<tag>-NNNN`) only to previously unlabelled selectable elements, keeps existing IDs and text content/geometry values intact, records the assigned ID/path/text list under `derived_copy`, and verifies `source_unchanged`. The derived copy is re-serialized, so formatting, namespace prefixes, comments, or processing instructions may differ; the original source remains byte-identical and is authoritative for provenance hashes. `svg_inspect.py` refuses `--output-with-ids` or `--report` paths that collide with `--source` (and report/output collisions), and writes a failed report for invalid XML or duplicate IDs without touching the source or creating outputs.
+
+Record each change with `object_id`, `field`, `before`, `after`, `reason`, `source_ids`, and actor (`human` only for an observed human action). A requested label/style edit must not silently change relation, direction, compartment, or data encoding. Preserve unrelated objects and verify with before/after inventories.
+
+Use `scripts/edit_svg.py --source working.svg --operations edits.json --output edited.svg --report edit-report.json` for sparse source-span edits. Operations are a non-empty array (or `{"operations":[...]}`) containing one of:
+
+- `{"id":"...","text":"..."}` — replace leaf text content;
+- `{"id":"__root__","attribute":"width","value":...}` — set/remove a root `<svg>` attribute such as `width`, `height`, or `viewBox` (`"remove":true` deletes the whole attribute); `id` replacement is always rejected;
+- `{"id":"...","attribute":"stroke","value":"..."}` or `{"id":"...","attribute":"stroke","remove":true}` — set or delete an element attribute.
+
+Each accepts optional `reason`, `source_ids`, and `actor`. Text replacement is also allowed on a `<text>` element whose children are all `<tspan>` elements: the `<text>` element's stable ID and attributes (`x`, `y`, `font-size`, `fill`, `text-anchor`, etc.) are preserved, while the inner tspan markup is replaced by the new escaped text. This simplifies multi-line tspan styling into one line and removes child tspan IDs; the change record adds `child_markup_replaced: true`, `replaced_child_elements`, and `removed_child_ids`, and the report adds a `warnings` entry. Prefer editing a leaf `<tspan>` ID when multi-line styling or child IDs must survive. Non-`<text>` child markup and non-`tspan` children inside `<text>` are rejected.
+
+The tool preserves unrelated UTF-8 bytes (including comments and whitespace outside the changed span), escapes XML, writes atomically, records source/output SHA-256, structured before/after changes, `schema_version: "1.1"`, and `warnings`, and refuses source=output, report=source, report=output, operations path collisions, duplicate/missing IDs, duplicate operations, overlapping edits, and stable-ID replacement. Ordinary leaf text/attribute edits remain byte-preserving outside the changed span; attribute removal deletes the complete attribute rather than leaving an empty value. Geometry/style changes still require biological topology and routing review.
+
+Do not turn labels into paths or replace the diagram with a raster screenshot. If only PDF/PNG exists, label the editable output as a reconstruction and list unresolved fonts/layers/topology. After editing, re-run `svg_inspect.py` or diff the edit report to confirm unchanged IDs/text/geometry and check whether any `removed_child_ids` are still cited in provenance. Re-render all exports after every edit and update hashes.
 
 ## 5. Provenance file
 
@@ -142,7 +165,7 @@ Review in this order:
 3. every edge's relation and direction against primary evidence;
 4. compartment/membrane topology, branches, and feedback;
 5. expression/significance/confidence/time mappings and legends;
-6. source-preserving edit history and deterministic rebuild;
+6. inspection/derived-copy ID map, source-preserving edit history, and deterministic rebuild;
 7. real preview/export checks and honest limitations.
 
 Any unresolved required biological claim or export prevents a truthful `complete` status.

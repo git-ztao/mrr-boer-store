@@ -233,10 +233,12 @@ class SourceEditTests(unittest.TestCase):
             self.assertEqual(same.returncode, 2)
             self.assertEqual(source.read_text(encoding="utf-8"), source_text)
 
-    def test_nested_label_and_missing_id_fail_without_rewrite(self):
-        nested = '<svg><text id="label"><tspan>Old</tspan></text></svg>'
+    def test_nested_markup_and_missing_id_fail_without_rewrite(self):
+        with self.assertRaisesRegex(edit_svg.EditError, "non-tspan child markup"):
+            edit_svg.apply_edits('<svg><text id="label"><a href="#x">Old</a></text></svg>',
+                                 [{"id": "label", "text": "New"}])
         with self.assertRaisesRegex(edit_svg.EditError, "child markup"):
-            edit_svg.apply_edits(nested, [{"id": "label", "text": "New"}])
+            edit_svg.apply_edits('<svg><g id="label"><rect/></g></svg>', [{"id": "label", "text": "New"}])
         with self.assertRaisesRegex(edit_svg.EditError, "missing/invalid id"):
             edit_svg.apply_edits("<svg/>", [{"id": "absent", "text": "New"}])
         with self.assertRaisesRegex(edit_svg.EditError, "stable id"):

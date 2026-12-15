@@ -12,9 +12,20 @@ python scripts/contract_guard.py scaffold --case /input/case.json --result /app/
 python scripts/specialized_check.py /app/work/example/narrative_plan.json --slides 2 --seconds 120 --qa /app/work/example/qa_map.json
 python scripts/deck_engine.py build --plan /app/work/example/narrative_plan.json --output /app/output/presentation.pptx --change-log /app/output/deck-build.json --audit /app/output/pptx-audit.json --require-notes
 python scripts/pptx_audit.py /app/output/presentation.pptx --json /app/output/final-pptx-audit.json --require-notes --strict-geometry
+python scripts/pptx_inspect.py /app/output/presentation.pptx --json /app/work/example/deck-inventory.json --full
 ```
 
-The builder requires the locally available `python-pptx` and Pillow (tested here with python-pptx 1.0.2); do not install them during a case. To use a supplied template, set top-level `template` to its actual path and select its exact layout name or zero-based index. For source-preserving starting-deck work, use `deck_engine.py edit` or `adapt` instead of rebuilding; see `references/runtime-and-output.md`.
+The builder requires the locally available `python-pptx` and Pillow (tested here with python-pptx 1.0.2); do not install them during a case. To use a supplied template, first run `pptx_inspect.py` on that template, then set top-level `template` to its actual path and select a layout by its exact unique name or zero-based index from `layout_catalog`. `pptx_inspect.py` also reports real per-slide shape IDs/names, picture pixel sizes, placeholders and notes presence for a starting deck.
+
+For source-preserving starting-deck work, inspect first, then use `deck_engine.py edit` or `adapt` instead of rebuilding. To exercise an atomic picture-media replacement on a copy of the built example without touching `/app/output/presentation.pptx`:
+
+```bash
+cp /app/output/presentation.pptx /app/work/example/starting.pptx
+python scripts/deck_engine.py edit --source /app/work/example/starting.pptx --operations examples/edit-operations.json --output /app/work/example/edited.pptx --change-log /app/work/example/edit-log.json --audit /app/work/example/edit-audit.json --require-notes
+python scripts/pptx_inspect.py /app/work/example/edited.pptx --json /app/work/example/edited-inventory.json --full
+```
+
+`examples/edit-operations.json` replaces the example picture named `Synthetic source image` with `/app/work/example/synthetic-image.png`, using proportional `contain` inside the original box, and enforces `target_slide_count: 2`. Its change log records old/new media hashes, geometry, preserved shape ID/name/alt-text and audit status. To enforce another fixed slide count, add sequential `delete_slide` operations and the exact `target_slide_count`; edit fails without saving when the final count differs. See `references/runtime-and-output.md` for the operation schema and limitations.
 
 Render and audit only with tools actually present:
 

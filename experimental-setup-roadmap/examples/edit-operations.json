@@ -1,0 +1,25 @@
+{
+  "operations": [
+    {
+      "op": "replace_text",
+      "target_id": "sci-text-0003",
+      "text": "P-101 pump (edited)",
+      "source_refs": ["L1"],
+      "reason": "Synthetic demonstration of an evidence-attributed label edit; not an official correction."
+    },
+    {
+      "op": "set_attribute",
+      "target_id": "sci-rect-0001",
+      "attribute": "stroke-width",
+      "value": 2.4,
+      "reason": "Synthetic layout-only emphasis demonstration."
+    },
+    {
+      "op": "set_attribute",
+      "target": "root",
+      "attribute": "viewBox",
+      "value": "0 0 900 600",
+      "reason": "Synthetic root-attribute edit demonstration; geometry matches the example canvas."
+    }
+  ]
+}

@@ -408,8 +408,14 @@ def inches_box(value: Any) -> list[int]:
     if not isinstance(value, list) or len(value) != 4:
         raise EngineError("box_inches must be [left,top,width,height].")
     try:
-        box = [round(float(v) * EMU_PER_INCH) for v in value]
-    except (TypeError, ValueError) as exc:
+        numbers = [float(v) for v in value]
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise EngineError(f"Invalid box_inches: {exc}") from exc
+    if not all(math.isfinite(number) for number in numbers):
+        raise EngineError("box_inches values must be finite.")
+    try:
+        box = [round(number * EMU_PER_INCH) for number in numbers]
+    except (TypeError, ValueError, OverflowError) as exc:
         raise EngineError(f"Invalid box_inches: {exc}") from exc
     if min(box[2:]) <= 0:
         raise EngineError("box_inches width and height must be positive.")
@@ -532,6 +538,27 @@ def add_internal_relationship(package: Package, source_part: str, rel_type: str,
     return rid
 
 
+def ensure_image_content_type(package: Package, part: str, extension: str) -> None:
+    extension = extension.lower().lstrip(".")
+    content_type = IMAGE_TYPES.get("." + extension)
+    if content_type is None:
+        raise EngineError(f"Unsupported image extension .{extension}.")
+    root = package.xml("[Content_Types].xml")
+    defaults = [node for node in root.findall("ct:Default", NS)
+                if node.get("Extension", "").lower() == extension]
+    if any(node.get("ContentType") == content_type for node in defaults):
+        return
+    if not defaults:
+        node = ET.SubElement(root, qn(CT, "Default"))
+        node.set("Extension", extension)
+        node.set("ContentType", content_type)
+    else:
+        node = ET.SubElement(root, qn(CT, "Override"))
+        node.set("PartName", "/" + part)
+        node.set("ContentType", content_type)
+    package.put_xml("[Content_Types].xml", root)
+
+
 def add_image_to_slide(package: Package, slide_part: str, operation: dict[str, Any]) -> dict[str, Any]:
     path = Path(operation.get("path", ""))
     if not path.is_file():
@@ -547,11 +574,7 @@ def add_image_to_slide(package: Package, slide_part: str, operation: dict[str, A
     fitted = contain_box(image_dimensions(data), box)
     media = package.allocate_part(posixpath.join("ppt/media", "image1" + extension))
     package.parts[media] = data
-    ct = package.xml("[Content_Types].xml")
-    ext = extension.lstrip(".")
-    if not any(n.get("Extension", "").lower() == ext for n in ct.findall("ct:Default", NS)):
-        node = ET.SubElement(ct, qn(CT, "Default")); node.set("Extension", ext)
-        node.set("ContentType", IMAGE_TYPES[extension]); package.put_xml("[Content_Types].xml", ct)
+    ensure_image_content_type(package, media, extension)
     rid = add_internal_relationship(package, slide_part, R + "/image", media)
     root = package.xml(slide_part)
     ids = [int(i) for shape in shapes_on_slide(root) for i, _ in [shape_identity(shape)] if i.isdigit()]
@@ -618,14 +641,207 @@ def set_notes(package: Package, slide_part: str, text: Any) -> dict[str, Any]:
     return {"notes_part": notes_part, "created_notes_part": created, "before": before, "after": text}
 
 
+def replace_image(package: Package, slide_part: str, root: ET.Element,
+                  shape: ET.Element, operation: dict[str, Any]) -> dict[str, Any]:
+    """Atomically replace one picture's media at OPC level, preserving the p:pic object."""
+    backup = dict(package.parts)
+    try:
+        if shape.tag != qn(P, "pic"):
+            raise EngineError("replace_image target must be an existing picture (p:pic).")
+        raw_path = operation.get("path")
+        if not isinstance(raw_path, str) or not raw_path.strip():
+            raise EngineError("replace_image requires a non-empty image path.")
+        path = Path(raw_path)
+        if not path.is_file():
+            raise EngineError(f"Replacement image does not exist: {path}")
+        fit = operation.get("fit", "contain")
+        if fit != "contain":
+            raise EngineError("replace_image supports only proportional fit='contain'; crop/fill/stretch are not applied silently.")
+        extension = path.suffix.lower()
+        if extension not in IMAGE_TYPES:
+            raise EngineError(f"Unsupported replacement image extension {extension}; use PNG/JPEG/GIF/BMP/TIFF.")
+        data = path.read_bytes()
+        dimensions = image_dimensions(data)
+        original_box = read_xfrm(shape)
+        if original_box is None:
+            raise EngineError("Target picture has no explicit geometry to use as its fit container.")
+        container = inches_box(operation["box_inches"]) if "box_inches" in operation else original_box
+        fitted = contain_box(dimensions, container)
+        blip_fill = shape.find("p:blipFill", NS)
+        blip = blip_fill.find("a:blip", NS) if blip_fill is not None else None
+        if blip is None:
+            raise EngineError("Target picture has no blipFill/a:blip image reference.")
+        old_rid = blip.get(qn(R, "embed"))
+        if not old_rid:
+            raise EngineError("Target picture has no embedded image relationship to replace.")
+        relationships = package.relationships(slide_part)
+        old_rel = next((rel for rel in relationships if rel.get("Id") == old_rid), None)
+        if old_rel is None or not old_rel.get("Type", "").endswith("/image"):
+            raise EngineError("Target picture relationship is missing or is not an image relationship.")
+        if old_rel.get("TargetMode", "Internal").lower() == "external":
+            raise EngineError("Target picture uses a linked external image; replace_image requires embedded media.")
+        old_media = resolve_target(slide_part, old_rel.get("Target", ""))
+        if old_media not in package.parts:
+            raise EngineError(f"Target picture media is missing from the package: {old_media}")
+        old_hash = sha256(package.parts[old_media])
+        c_nv_pr = shape.find("p:nvPicPr/p:cNvPr", NS)
+        shape_id = c_nv_pr.get("id") if c_nv_pr is not None else None
+        shape_name = c_nv_pr.get("name") if c_nv_pr is not None else None
+        alt_text = {"descr": c_nv_pr.get("descr") if c_nv_pr is not None else None,
+                    "title": c_nv_pr.get("title") if c_nv_pr is not None else None}
+        old_src_rect = blip_fill.find("a:srcRect", NS)
+        had_link = blip.get(qn(R, "link"))
+        new_media = package.allocate_part(posixpath.join("ppt/media", "image1" + extension))
+        new_rid = package.new_rid(slide_part)
+        # All validation and fitting happened above; mutate only at the final commit point.
+        package.parts[new_media] = data
+        ensure_image_content_type(package, new_media, extension)
+        relationships.append(ET.Element(qn(PR, "Relationship"), {
+            "Id": new_rid, "Type": old_rel.get("Type") or R + "/image",
+            "Target": relative_target(slide_part, new_media)}))
+        package.put_relationships(slide_part, relationships)
+        blip.set(qn(R, "embed"), new_rid)
+        if had_link:
+            blip.attrib.pop(qn(R, "link"), None)
+        if old_src_rect is not None:
+            blip_fill.remove(old_src_rect)
+        set_xfrm(shape, fitted)
+        package.put_xml(slide_part, root)
+        return {"image": str(path), "fit": fit,
+                "shape_id": shape_id, "shape_name": shape_name, "alt_text": alt_text,
+                "old_media_part": old_media, "old_media_sha256": old_hash,
+                "new_media_part": new_media, "new_media_sha256": sha256(data),
+                "old_relationship": old_rid, "new_relationship": new_rid,
+                "original_box_emu": original_box, "container_emu": container,
+                "fitted_box_emu": fitted,
+                "crop": "cleared" if old_src_rect is not None else "none present",
+                "linked_image_relationship_removed": bool(had_link),
+                "preserved": {"shape_id": shape_id, "shape_name": shape_name, "alt_text": alt_text,
+                              "picture_element": "p:pic retained; parent container unchanged"}}
+    except Exception:
+        package.parts.clear()
+        package.parts.update(backup)
+        raise
+
+
+def rels_source_part(rels_name: str) -> str | None:
+    if rels_name == "_rels/.rels":
+        return ""
+    if not rels_name.endswith(".rels"):
+        return None
+    directory = posixpath.dirname(posixpath.dirname(rels_name))
+    basename = posixpath.basename(rels_name)[:-5]
+    if not basename:
+        return None
+    return posixpath.join(directory, basename)
+
+
+def relationships_targeting(package: Package, target_part: str,
+                            excluded_sources: set[str]) -> list[str]:
+    sources = []
+    for rels_name in sorted(n for n in package.parts if n.endswith(".rels")):
+        source = rels_source_part(rels_name)
+        if source is None or source in excluded_sources:
+            continue
+        try:
+            root = package.xml(rels_name)
+        except EngineError:
+            continue
+        for rel in root.findall("pr:Relationship", NS):
+            if rel.get("TargetMode", "Internal").lower() == "external":
+                continue
+            if resolve_target(source, rel.get("Target", "")) == target_part:
+                sources.append(source)
+                break
+    return sources
+
+
+def delete_slide(package: Package, slide_number: Any) -> dict[str, Any]:
+    """Delete one slide from presentation order at OPC level and clean owned notes parts."""
+    backup = dict(package.parts)
+    try:
+        slides = presentation_slide_parts(package)
+        if len(slides) <= 1:
+            raise EngineError("Refusing to delete the last slide; at least one slide must remain.")
+        slide_part = slide_at(package, slide_number)
+        presentation = package.xml("ppt/presentation.xml")
+        presentation_rels = package.relationships("ppt/presentation.xml")
+        rel = next((item for item in presentation_rels
+                    if item.get("Type", "").endswith("/slide")
+                    and resolve_target("ppt/presentation.xml", item.get("Target", "")) == slide_part), None)
+        if rel is None:
+            raise EngineError(f"Cannot find the presentation relationship for {slide_part}.")
+        rid = rel.get("Id", "")
+        listing = presentation.find("p:sldIdLst", NS)
+        slide_node = next((node for node in listing.findall("p:sldId", NS)
+                           if node.get(qn(R, "id")) == rid), None) if listing is not None else None
+        if slide_node is None:
+            raise EngineError(f"Cannot find the p:sldId entry for {slide_part}.")
+        removed_parts = {slide_part, rels_part(slide_part)}
+        other_sources = relationships_targeting(package, slide_part, {"ppt/presentation.xml"})
+        for source in other_sources:
+            if source.startswith("ppt/notesSlides/") and source.endswith(".xml"):
+                notes_root = package.xml(source)
+                notes_rels = package.relationships(source)
+                kept = [item for item in notes_rels
+                        if item.get("TargetMode", "Internal").lower() == "external"
+                        or resolve_target(source, item.get("Target", "")) != slide_part]
+                if notes_rels and len(kept) == len(notes_rels):
+                    raise EngineError(f"Notes part {source} references slide indirectly; refusing unsafe deletion.")
+                notes_targets = relationships_targeting(package, source, {slide_part})
+                if notes_targets:
+                    package.put_relationships(source, kept)
+                else:
+                    package.parts.pop(source, None)
+                    package.parts.pop(rels_part(source), None)
+                    removed_parts.add(source)
+                    removed_parts.add(rels_part(source))
+            else:
+                raise EngineError(f"Refusing to delete {slide_part}; other part {source} still references it.")
+        remaining_sources = relationships_targeting(package, slide_part, {"ppt/presentation.xml"})
+        if remaining_sources:
+            raise EngineError(f"Refusing to delete {slide_part}; remaining references: {remaining_sources}")
+        listing.remove(slide_node)
+        package.put_xml("ppt/presentation.xml", presentation)
+        package.put_relationships("ppt/presentation.xml",
+                                  [item for item in presentation_rels if item.get("Id") != rid])
+        package.parts.pop(slide_part, None)
+        package.parts.pop(rels_part(slide_part), None)
+        content_types = package.xml("[Content_Types].xml")
+        deleted_names = {"/" + part for part in removed_parts}
+        changed_ct = False
+        for node in list(content_types.findall("ct:Override", NS)):
+            if node.get("PartName") in deleted_names:
+                content_types.remove(node)
+                changed_ct = True
+        if changed_ct:
+            package.put_xml("[Content_Types].xml", content_types)
+        return {"deleted_slide": slide_number, "deleted_slide_part": slide_part,
+                "deleted_relationship": rid, "deleted_parts": sorted(removed_parts),
+                "remaining_slides": len(slides) - 1,
+                "orphan_parts_note": "Slide-owned media/chart parts are not deleted because they may be shared; unreferenced parts remain valid but may increase file size."}
+    except Exception:
+        package.parts.clear()
+        package.parts.update(backup)
+        raise
+
+
 def apply_operation(package: Package, operation: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(operation, dict):
         raise EngineError("Each edit operation must be an object.")
     kind = operation.get("op")
+    if kind == "delete_slide":
+        record: dict[str, Any] = {"op": kind, "slide": operation.get("slide"),
+                                  "operator_tool": "scripts/deck_engine.py direct OPC/OOXML"}
+        for metadata_key in ("reason", "source_ids", "timestamp"):
+            if metadata_key in operation:
+                record[metadata_key] = operation[metadata_key]
+        record.update(delete_slide(package, operation.get("slide")))
+        return record
     slide_part = slide_at(package, operation.get("slide"))
     root = package.xml(slide_part)
-    record: dict[str, Any] = {"op": kind, "slide": operation.get("slide"), "slide_part": slide_part,
-                              "operator_tool": "scripts/deck_engine.py direct OPC/OOXML"}
+    record = {"op": kind, "slide": operation.get("slide"), "slide_part": slide_part,
+              "operator_tool": "scripts/deck_engine.py direct OPC/OOXML"}
     for metadata_key in ("reason", "source_ids", "timestamp"):
         if metadata_key in operation:
             record[metadata_key] = operation[metadata_key]
@@ -636,6 +852,8 @@ def apply_operation(package: Package, operation: dict[str, Any]) -> dict[str, An
         record.update(set_notes(package, slide_part, operation.get("text"))); return record
     shape = find_shape(root, operation.get("shape"))
     record["shape"] = shape_identity(shape)[1] or shape_identity(shape)[0]
+    if kind == "replace_image":
+        record.update(replace_image(package, slide_part, root, shape, operation)); return record
     if kind == "replace_text":
         before = shape_text(shape)
         set_shape_text(shape, operation.get("text"))
@@ -684,7 +902,13 @@ def command_edit(args: argparse.Namespace) -> dict[str, Any]:
     operations = data.get("operations") if isinstance(data, dict) else None
     if not isinstance(operations, list):
         raise EngineError("Edit JSON must be an object with an operations array.")
+    target_count = data.get("target_slide_count") if isinstance(data, dict) else None
+    if target_count is not None and (not isinstance(target_count, int) or isinstance(target_count, bool) or target_count < 1):
+        raise EngineError("target_slide_count must be a positive integer.")
     records = [apply_operation(package, op) for op in operations]
+    final_count = len(presentation_slide_parts(package))
+    if target_count is not None and final_count != target_count:
+        raise EngineError(f"target_slide_count mismatch: expected {target_count}, final deck has {final_count}.")
     package.save(args.output)
     report = audit_pptx(args.output, require_notes=args.require_notes)
     write_json(args.audit, report)
@@ -695,9 +919,12 @@ def command_edit(args: argparse.Namespace) -> dict[str, Any]:
             "inputs": [{"path": str(args.source), "sha256": file_hash(args.source)}],
             "output": {"path": str(args.output), "sha256": file_hash(args.output)},
             "audit": {"path": str(args.audit), "ok": report["ok"]},
+            "slide_count": final_count,
+            "target_slide_count": target_count,
             "changes": records, "preservation": preservation_report(original, package),
             "limitations": ["Text fit is estimated, not rendered. Scientific fidelity and visual quality require separate inspection.",
-                            "Only targeted XML and necessary relationships/content types were changed."]}
+                            "Only targeted XML and necessary relationships/content types were changed.",
+                            "delete_slide retains unshared slide media/chart parts as unreferenced package parts; it removes owned notesSlide parts and [Content_Types] overrides for deleted XML parts."]}
 
 
 def _plan_relative(plan_path: str | Path, value: Any) -> Any:
@@ -898,7 +1125,19 @@ def _python_pptx_build(args: argparse.Namespace) -> tuple[Package, list[dict[str
             slide_record["operations"].append({"notes": "embedded in notesSlide body"})
         changes.append(slide_record)
     stream = io.BytesIO(); prs.save(stream)
-    return Package.from_bytes(stream.getvalue()), changes, warnings
+    package = Package.from_bytes(stream.getvalue())
+    actual_count = len(presentation_slide_parts(package))
+    if actual_count != len(plan["slides"]):
+        raise EngineError(f"Built slide count {actual_count} does not match plan slides {len(plan['slides'])}.")
+    target_count = plan.get("target_slide_count")
+    if target_count is None and isinstance(plan.get("brief"), dict):
+        target_count = plan["brief"].get("slide_count")
+    if target_count is not None:
+        if not isinstance(target_count, int) or isinstance(target_count, bool) or target_count < 1:
+            raise EngineError("target_slide_count must be a positive integer.")
+        if actual_count != target_count:
+            raise EngineError(f"Built slide count {actual_count} does not match required target_slide_count {target_count}.")
+    return package, changes, warnings
 
 
 def command_build(args: argparse.Namespace) -> dict[str, Any]:
@@ -1083,6 +1322,12 @@ def command_adapt(args: argparse.Namespace) -> dict[str, Any]:
     if not isinstance(plan, dict):
         raise EngineError("Adaptation plan must be an object.")
     slide_parts = presentation_slide_parts(package)
+    target_count = plan.get("target_slide_count")
+    if target_count is not None:
+        if not isinstance(target_count, int) or isinstance(target_count, bool) or target_count < 1:
+            raise EngineError("target_slide_count must be a positive integer.")
+        if target_count != len(slide_parts):
+            raise EngineError(f"adapt preserves slide count ({len(slide_parts)}), not target_slide_count {target_count}; use edit with delete_slide first or adjust the plan.")
     specs = {s.get("slide"): s for s in plan.get("slides", []) if isinstance(s, dict)}
     if len(specs) != len(plan.get("slides", [])):
         raise EngineError("Adaptation slides must be unique objects with slide numbers.")
@@ -1226,6 +1471,7 @@ def command_adapt(args: argparse.Namespace) -> dict[str, Any]:
                        {"path": str(args.template), "sha256": file_hash(args.template), "role": "target_template"}],
             "output": {"path": str(args.output), "sha256": file_hash(args.output)},
             "audit": {"path": str(args.audit), "ok": report["ok"]},
+            "slide_count": len(slide_parts), "target_slide_count": target_count,
             "changes": changes, "warnings": warnings, "preservation": preservation_report(original, package),
             "limitations": ["Source slide objects/notes/media remain package parts; only recorded XML was modified.",
                             "Target layouts/masters/themes and their dependencies were imported with collision-free names.",

@@ -53,6 +53,8 @@ Set explicit coordinates in the IR. The builder's defaults deterministically pla
 
 For existing artwork, preserve native layers and objects. A source-preserving edit should retain the composition and unaffected objects unless the task asks for restructuring. Log before/after values and reasons for every scientific or source-asset change. Conversion to SVG alone does not prove native edit fidelity.
 
+For an SVG starting source, first run `svg_inspect.py --source <copy.svg> --report <inventory.json>` to inventory actual text/shape/group IDs, root dimensions and missing IDs. If edit targets lack IDs, run it with `--output-with-ids <derived.svg>` and edit that explicit derived copy; the original is untouched and the report records assigned IDs plus the derived SHA-256. Then use `edit_svg.py` with explicit `replace_text` (with `source_refs`, reflow/fit limits) or allowlisted `set_attributes` operations. It preserves all existing IDs, including tspan IDs, and emits source/output hashes plus a change log. The editor does not perform full artistic re-layout, so re-render and inspect after edits. Do not flatten or redraw around a missing ID; use the derived-copy route or a real native editor.
+
 ## 6. Three audit directions
 
 1. **Source → IR:** list every statement/data item required for the message and confirm it is represented or intentionally assigned to notes.

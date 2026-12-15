@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "source_id": "synthetic-multipanel",
+  "delimiter": "csv",
+  "title": "SYNTHETIC multi-panel chart illustration (not real data)",
+  "width_in": 10,
+  "height_in": 8,
+  "dpi": 200,
+  "font_size": 10,
+  "layout": {"rows": 2, "cols": 2, "order": "row"},
+  "metadata": {"synthetic": true},
+  "footnotes": [
+    "SYNTHETIC interface example: all values were invented for demonstration; no scientific or statistical claim is made."
+  ],
+  "panels": [
+    {
+      "id": "a",
+      "chart_type": "bar",
+      "row_filter": {"field": "panel", "value": "bar"},
+      "title": "A  Synthetic grouped bars",
+      "x_label": "Condition",
+      "y_label": "Response",
+      "y_unit": "arbitrary unit",
+      "x_field": "group",
+      "y_field": "response",
+      "series_field": "cohort",
+      "error_field": "response_se",
+      "error_label": "synthetic supplied SE (illustrative only; no statistic calculated)",
+      "categories": ["Control", "Treatment"],
+      "grid": true
+    },
+    {
+      "id": "b",
+      "chart_type": "line",
+      "row_filter": {"field": "panel", "value": "line"},
+      "title": "B  Synthetic kinetics (log y)",
+      "x_label": "Time",
+      "x_unit": "h",
+      "y_label": "Signal",
+      "y_unit": "a.u.",
+      "x_field": "time_h",
+      "x_type": "number",
+      "y_field": "signal",
+      "series_field": "dose",
+      "error_field": "signal_se",
+      "error_label": "synthetic supplied SE (illustrative only; no statistic calculated)",
+      "x_scale": "linear",
+      "y_scale": "log",
+      "y_min": 1,
+      "y_max": 200,
+      "line_order": "x",
+      "annotations": [
+        {"text": "synthetic annotation", "x": 2, "y": 30, "ha": "left", "va": "bottom", "font_size": 8}
+      ]
+    },
+    {
+      "id": "c",
+      "chart_type": "box",
+      "row_filter": {"field": "panel", "value": "box"},
+      "title": "C  Synthetic boxplots",
+      "x_label": "Group",
+      "y_label": "Replicate value",
+      "y_unit": "a.u.",
+      "x_field": "box_group",
+      "y_field": "box_value",
+      "series_field": "box_cohort",
+      "categories": ["Control", "Treatment"]
+    },
+    {
+      "id": "d",
+      "chart_type": "heatmap",
+      "row_filter": {"field": "panel", "value": "heat"},
+      "title": "D  Synthetic heatmap",
+      "x_label": "Gene",
+      "y_label": "Sample",
+      "x_field": "heat_x",
+      "y_field": "heat_y",
+      "value_field": "heat_value",
+      "x_categories": ["Gene1", "Gene2", "Gene3"],
+      "y_categories": ["Sample1", "Sample2", "Sample3"],
+      "colormap": "viridis",
+      "colorbar_label": "Synthetic score",
+      "show_values": true
+    }
+  ]
+}

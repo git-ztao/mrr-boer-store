@@ -1,0 +1,15 @@
+{
+  "target_slide_count": 2,
+  "operations": [
+    {
+      "op": "replace_image",
+      "slide": 1,
+      "shape": "Synthetic source image",
+      "path": "/app/work/example/synthetic-image.png",
+      "fit": "contain",
+      "box_inches": [5.3, 1.7, 4.2, 4.4],
+      "reason": "Synthetic demonstration of source-preserving media replacement; not an official case edit.",
+      "source_ids": ["S1"]
+    }
+  ]
+}

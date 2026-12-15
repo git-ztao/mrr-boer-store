@@ -7,10 +7,11 @@ From the installed Skill root:
 ```bash
 python scripts/validate_abstract.py examples/abstract.json --report /app/work/example-validation.json
 python scripts/build_svg.py examples/abstract.json --embed-assets --output /app/work/example.svg
+python scripts/svg_inspect.py --source /app/work/example.svg --report /app/work/example-inventory.json
 python scripts/edit_svg.py --source /app/work/example.svg --operations examples/edit-operations.json --output /app/work/example-edited.svg --change-log /app/work/example-edit-log.json
 ```
 
-The builder fits CJK/long-token text, routes around unrelated entities, embeds the verified vector asset, and uses the same legend entry for the entity mark and legend swatch. The editor retains SVG IDs and editable text, reflows the changed label, and refuses unknown IDs or unreadable overflow. Quantitative length/area/position charts require explicit source-data-driven artwork; the generic entity style link is limited to color/shape/line/brightness.
+The builder fits CJK/long-token text, routes around unrelated entities, embeds the verified vector asset, and uses the same legend entry for the entity mark and legend swatch. `svg_inspect.py` records the real text/shape/group IDs before editing; for an input SVG whose targets lack IDs, create an explicit derived copy with `--output-with-ids /app/work/source-with-ids.svg`, use its `derived_copy.assigned_ids`, and pass that copy to `edit_svg.py --source`. The original is never overwritten; keep both hashes. The editor retains existing SVG/tspan IDs and editable text, reflows the changed label, and refuses unknown IDs or unreadable overflow. Quantitative length/area/position charts require explicit source-data-driven artwork; the generic entity style link is limited to color/shape/line/brightness.
 
 To produce real PDF/PNG previews and a current render log from the edited example SVG:
 

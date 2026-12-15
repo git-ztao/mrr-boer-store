@@ -21,6 +21,7 @@ from check_result import check, check_current_export
 from edit_svg import edit
 import contract_guard
 import render_svg
+import svg_inspect
 
 
 SYNTHETIC_SVG = (
@@ -163,6 +164,49 @@ class AbstractTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "not found"):
                 edit(source, operations, failed)
             self.assertFalse(failed.exists())
+
+    def test_svg_inspect_derived_ids_then_edit_that_copy(self):
+        source_svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="140" viewBox="0 0 240 140">'
+            '<rect width="240" height="140" fill="#ffffff"/>'
+            '<text x="20" y="70" font-size="16" fill="#000000">Old label <tspan>line two</tspan></text>'
+            '</svg>'
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "missing-ids.svg"
+            derived = root / "derived-with-ids.svg"
+            inventory_path = root / "inventory.json"
+            source.write_text(source_svg, encoding="utf-8")
+            source_hash = hashlib.sha256(source.read_bytes()).hexdigest()
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = svg_inspect.main(["--source", str(source), "--report", str(inventory_path),
+                                         "--output-with-ids", str(derived)])
+            self.assertEqual(code, 0)
+            self.assertEqual(hashlib.sha256(source.read_bytes()).hexdigest(), source_hash)
+            inventory = json.loads(inventory_path.read_text(encoding="utf-8"))
+            self.assertEqual(inventory["counts"]["missing_ids"].get("text"), 1)
+            self.assertGreaterEqual(inventory["derived_copy"]["assigned_count"], 2)
+            self.assertEqual(inventory["derived_copy"]["sha256"], hashlib.sha256(derived.read_bytes()).hexdigest())
+            text_record = next(item for item in inventory["derived_copy"]["assigned_ids"] if item["tag"] == "text")
+            source_root = ET.fromstring(source.read_bytes())
+            derived_root = ET.fromstring(derived.read_bytes())
+            self.assertEqual("".join(derived_root.itertext()), "".join(source_root.itertext()))
+            operations = root / "operations.json"
+            operations.write_text(json.dumps({"operations": [{
+                "op": "replace_text", "target_id": text_record["id"], "text": "合成校正标签",
+                "max_width": 120, "max_height": 60, "source_refs": ["L1"],
+                "reason": "synthetic derived-copy label edit",
+            }]}, ensure_ascii=False), encoding="utf-8")
+            output = root / "edited.svg"
+            report = edit(derived, operations, output)
+            self.assertEqual(report["status"], "ok")
+            self.assertEqual(report["source"]["sha256"], inventory["derived_copy"]["sha256"])
+            self.assertEqual(report["output"]["sha256"], hashlib.sha256(output.read_bytes()).hexdigest())
+            self.assertIn("合成校正标签", output.read_text(encoding="utf-8"))
+            self.assertEqual(set(report["preservation"]["scientific_ids_retained"]),
+                             {node.get("id") for node in ET.fromstring(output.read_bytes()).iter() if node.get("id")})
+            self.assertTrue(report["changes"][0]["preserved_tspan_ids"])
 
 
 class ResultTests(unittest.TestCase):

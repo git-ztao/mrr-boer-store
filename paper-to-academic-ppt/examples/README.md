@@ -5,10 +5,14 @@
 ```bash
 python examples/make_synthetic.py /app/work/synthetic
 python scripts/contract_guard.py scaffold --case /app/work/synthetic/case.json --result /app/work/synthetic/result.partial.json
+python scripts/pptx_inspect.py /app/work/synthetic/synthetic-template.pptx --json /app/work/synthetic/template-inspect.json --full
+python scripts/pptx_inspect.py /app/work/synthetic/synthetic-start.pptx --json /app/work/synthetic/start-inspect.json --full
 python scripts/validate_deck.py /app/work/synthetic/deck.json --assets-root /app/work/synthetic
 python scripts/build_deck.py /app/work/synthetic/deck.json --template /app/work/synthetic/synthetic-template.pptx --output /app/work/synthetic/presentation.pptx --evidence /app/work/synthetic/evidence.csv --build-report /app/work/synthetic/build.json
 python scripts/audit_pptx.py /app/work/synthetic/presentation.pptx --spec /app/work/synthetic/deck.json --assets-root /app/work/synthetic --report /app/work/synthetic/audit.json
 ```
+
+The inspect JSON shows the real template layout `Synthetic Academic Content` (zero-based `global_index`) and the starting deck's layout, shape IDs/names, picture and native notes, so plan/edit/adapt selectors use observed names instead of guesses. Starting-deck adaptation keeps the fixed slide count by mapping every source slide to `source_slide`; if a smaller fixed count is required, list excluded slides in `dropped_source_slides` with reasons so the builder can prune them explicitly and log the removal.
 
 For a real native export, use a new empty version directory and discovered tools:
 
