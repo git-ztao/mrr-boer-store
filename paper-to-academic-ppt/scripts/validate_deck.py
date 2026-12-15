@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import argparse
+import difflib
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -17,6 +19,38 @@ def is_int(value):
 
 def norm(value):
     return " ".join(str(value).split()).casefold()
+
+
+def is_number(value):
+    return (isinstance(value, (int, float)) and not isinstance(value, bool)
+            and math.isfinite(value))
+
+
+def validate_box(value, path):
+    errors = []
+    if not isinstance(value, dict):
+        return [f"{path}: object with x/y/width/height inches required"]
+    for key in ("x", "y", "width", "height"):
+        number = value.get(key)
+        if not is_number(number) or (key in {"width", "height"} and number <= 0) or (key in {"x", "y"} and number < 0):
+            errors.append(f"{path}.{key}: finite nonnegative position and positive size required")
+    return errors
+
+
+def load_json(path):
+    def no_constant(value):
+        raise ValueError(f"non-finite JSON number {value!r} is not allowed")
+
+    def no_duplicates(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError(f"duplicate JSON key {key!r}")
+            result[key] = value
+        return result
+
+    return json.loads(Path(path).read_text(encoding="utf-8"), parse_constant=no_constant,
+                      object_pairs_hook=no_duplicates)
 
 
 def validate(spec, assets_root=None, spec_dir=None):
@@ -44,6 +78,8 @@ def validate(spec, assets_root=None, spec_dir=None):
             source_ids.add(sid)
         if "sha256" in source and not re.fullmatch(r"[0-9a-f]{64}", str(source["sha256"])):
             errors.append(f"{path}.sha256: expected lowercase SHA-256")
+        if not str(source.get("path", "")).strip():
+            errors.append(f"{path}.path: actual source path required")
         locators = source.get("locators", {})
         if not isinstance(locators, dict):
             errors.append(f"{path}.locators: object required")
@@ -81,8 +117,8 @@ def validate(spec, assets_root=None, spec_dir=None):
     if not isinstance(audience, dict) or not str(audience.get("background", "")).strip() or not str(audience.get("needs", "")).strip():
         errors.append("audience: background and needs required")
     duration = spec.get("duration_minutes")
-    if isinstance(duration, bool) or not isinstance(duration, (int, float)) or duration <= 0:
-        errors.append("duration_minutes: positive number required")
+    if not is_number(duration) or duration <= 0:
+        errors.append("duration_minutes: positive finite number required")
     slide_count = spec.get("slide_count")
     if not is_int(slide_count) or slide_count <= 0:
         errors.append("slide_count: positive integer required")
@@ -115,6 +151,9 @@ def validate(spec, assets_root=None, spec_dir=None):
             errors.append(f"references[{i}].id: duplicate")
         reference_ids.add(ref["id"])
         refs(ref, f"references[{i}]")
+    if paper.get("citation") and not any(norm(ref.get("full_citation", "")) == norm(paper["citation"])
+                                        for ref in references if isinstance(ref, dict)):
+        warnings.append("references: add a full reference exactly matching paper.citation")
 
     slides = spec.get("slides", [])
     if not isinstance(slides, list):
@@ -152,6 +191,9 @@ def validate(spec, assets_root=None, spec_dir=None):
         layout = slide.get("layout")
         if not ((isinstance(layout, str) and layout.strip()) or is_int(layout) and layout >= 0):
             errors.append(f"{path}.layout: actual layout name or nonnegative index required")
+        for box_name in ("body_box", "citation_box"):
+            if box_name in slide:
+                errors.extend(validate_box(slide[box_name], f"{path}.{box_name}"))
         if "source_slide" in slide:
             if not is_int(slide["source_slide"]) or slide["source_slide"] <= 0:
                 errors.append(f"{path}.source_slide: positive one-based integer required")
@@ -159,10 +201,12 @@ def validate(spec, assets_root=None, spec_dir=None):
                 source_slides.append(slide["source_slide"])
         if "seconds" in slide:
             seconds = slide["seconds"]
-            if isinstance(seconds, bool) or not isinstance(seconds, (int, float)) or seconds <= 0:
-                errors.append(f"{path}.seconds: positive number required")
+            if not is_number(seconds) or seconds <= 0:
+                errors.append(f"{path}.seconds: positive finite number required")
             else:
                 seconds_total += seconds
+        else:
+            warnings.append(f"{path}.seconds: add rehearsal timing for this slide")
         visible = [slide.get("title", ""), claim.get("text", "") if isinstance(claim, dict) else ""]
         bullets = slide.get("bullets", [])
         if not isinstance(bullets, list):
@@ -208,8 +252,22 @@ def validate(spec, assets_root=None, spec_dir=None):
                 errors.append(f"{fpath}.paper_locator: must also appear in source_refs")
             for key in ("x", "y", "width", "height"):
                 value = figure.get(key)
-                if isinstance(value, bool) or not isinstance(value, (int, float)) or (key in {"width", "height"} and value <= 0):
-                    errors.append(f"{fpath}.{key}: numeric inches required")
+                if (not is_number(value) or (key in {"width", "height"} and value <= 0)
+                        or (key in {"x", "y"} and value < 0)):
+                    errors.append(f"{fpath}.{key}: finite nonnegative position and positive size in inches required")
+            crop = figure.get("crop", {})
+            if not isinstance(crop, dict):
+                errors.append(f"{fpath}.crop: object required")
+            else:
+                for side in ("left", "right", "top", "bottom"):
+                    if side in crop and (not is_number(crop[side]) or not 0 <= crop[side] < 1):
+                        errors.append(f"{fpath}: crop {side} must be in [0,1) as a finite number")
+                if is_number(crop.get("left", 0)) and is_number(crop.get("right", 0)) and crop.get("left", 0) + crop.get("right", 0) >= 1:
+                    errors.append(f"{fpath}.crop: left + right must be less than 1")
+                if is_number(crop.get("top", 0)) and is_number(crop.get("bottom", 0)) and crop.get("top", 0) + crop.get("bottom", 0) >= 1:
+                    errors.append(f"{fpath}.crop: top + bottom must be less than 1")
+                if crop and not str(figure.get("transformation", "")).strip():
+                    warnings.append(f"{fpath}.transformation: describe the crop and preserved context")
             if assets_root is not None and figure.get("asset_path"):
                 asset = Path(figure["asset_path"])
                 if not asset.is_absolute():
@@ -232,8 +290,14 @@ def validate(spec, assets_root=None, spec_dir=None):
             errors.append(f"{path}.notes: native speaker notes text and sources required")
         else:
             refs(notes, f"{path}.notes")
-            if norm(notes["text"]) == norm(" ".join(visible)):
+            notes_norm = norm(notes["text"])
+            visible_norm = norm(" ".join(visible))
+            if notes_norm == visible_norm:
                 warnings.append(f"{path}.notes: exactly duplicates visible text; add transitions/conditions/backup")
+            elif any(notes_norm and notes_norm == norm(text) for text in visible):
+                warnings.append(f"{path}.notes: duplicates one visible element; add speaking guidance instead")
+            elif notes_norm and visible_norm and difflib.SequenceMatcher(None, notes_norm, visible_norm).ratio() >= 0.88:
+                warnings.append(f"{path}.notes: high visible-text similarity; revise for transition/emphasis/qualification")
         limitations = slide.get("limitations", [])
         if not isinstance(limitations, list):
             errors.append(f"{path}.limitations: list required")
@@ -257,6 +321,26 @@ def validate(spec, assets_root=None, spec_dir=None):
         errors.append("slides.seconds: allocated time exceeds duration_minutes")
     elif seconds_total == 0:
         warnings.append("slides.seconds: add rehearsal timing for every slide")
+    changes = spec.get("changes", [])
+    if not isinstance(changes, list):
+        errors.append("changes: list required")
+    else:
+        change_ids = set()
+        allowed = {"claim", "evidence", "citation", "figure", "notes", "layout", "template", "export", "repair"}
+        for i, change in enumerate(changes):
+            path = f"changes[{i}]"
+            if not isinstance(change, dict) or not change.get("id"):
+                errors.append(f"{path}: object with id required")
+                continue
+            if change["id"] in change_ids:
+                errors.append(f"{path}.id: duplicate")
+            change_ids.add(change["id"])
+            if change.get("kind") not in allowed:
+                errors.append(f"{path}.kind: invalid")
+            if not str(change.get("reason", "")).strip() or "before" not in change or "after" not in change:
+                errors.append(f"{path}: before, after and reason required")
+            if change.get("kind") in {"claim", "evidence", "citation", "figure", "notes"}:
+                refs(change, path)
     return errors, warnings
 
 
@@ -267,8 +351,8 @@ def main(argv=None):
     parser.add_argument("--report", type=Path)
     args = parser.parse_args(argv)
     try:
-        spec = json.loads(args.spec.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        spec = load_json(args.spec)
+    except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
         print(json.dumps({"valid": False, "errors": [f"input: {exc}"], "warnings": []}, ensure_ascii=False, indent=2))
         return 2
     errors, warnings = validate(spec, args.assets_root, args.spec.parent)

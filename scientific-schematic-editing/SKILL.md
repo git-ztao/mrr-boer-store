@@ -31,12 +31,12 @@ The installed skill root is normally `/skills/weekly-skill`; resolve resources r
 ## Procedure
 
 1. **Inventory and fingerprint.** Record each source path, bytes, SHA-256, available version, and parser/tool version. Extract PDF text/layout from the actual PDF; use OCR only when necessary and flag it. Keep page/figure/table/row/cell locators.
-2. **Preserve an edit.** For existing editable art, copy it to `/app/work`, change only requested objects, and retain unrelated IDs, labels, geometry, groups, and style. Record before/after values. Do not redraw an entire figure merely because a label edit was requested. A PDF/PNG alone is not an editable source; disclose reconstruction limits.
+2. **Preserve an edit.** For existing editable art, copy it to `/app/work`, change only requested objects, and retain unrelated IDs, labels, geometry, groups, style, and source bytes where practical. Use `scripts/edit_svg.py` for sparse leaf-text/attribute edits and its JSON change/hash report; never overwrite the original. Builder-generated art should instead be changed in its spec and deterministically rebuilt. Do not redraw an entire figure merely because a label edit was requested. A PDF/PNG alone is not an editable source; disclose reconstruction limits.
 3. **Make the evidence ledger.** List every scientific entity, attribute, value/unit, relation, group boundary, visual encoding, and required annotation. Each item gets a stable ID and source locator. Separate explicit facts, calculations allowed by the task, layout decisions, and unresolved interpretations. No unsupported gene names, concentrations, times, units, or causal links.
 4. **Choose graphic semantics.** Use containers for containment, separate siblings for parallel items, directed connectors for direction/causation/sequence, and distinct endpoints for inhibition or uncertainty. Do not turn inclusion into a flow arrow or an ambiguous noun list into a network. Preserve relative scale only when supported; otherwise label diagrams “not to scale.”
-5. **Build deterministically.** Create a JSON specification and run `scripts/build_schematic.py`, or edit existing SVG directly with stable IDs. The builder emits editable text/shapes, named groups, source-evidence attributes, and embedded provenance. Inspect its warnings. Data-driven labels or legends must map exactly to their source categories and values.
-6. **Render and inspect.** Export PDF and PNG using requested dimensions, DPI, color settings, and fonts. Inspect the rendered previews for clipping, overlap, accidental crossings, wrong endpoints, tiny text, missing glyphs, and legend mismatch. Fix the source and rerender; never patch only the preview.
-7. **Finalize provenance.** Record source version, spec/artwork hashes, every manual/scientific/style/export change, renderer command/version, font availability/embedding observations, dimensions/DPI/color checks, unresolved uncertainties, and any required human confirmation.
+5. **Build deterministically.** Create a JSON specification and run `scripts/build_schematic.py --strict`, or edit existing SVG directly with stable IDs. Choose explicit ports/`via` for important routing; automatic orthogonal routing avoids node obstacles and tries deterministic port pairs. Fitted text is an estimate, not a substitute for font/render inspection. Treat every warning as unresolved: adjust canvas, labels, ports, or annotation space and rerun. Data-driven labels or legends must map exactly to their source categories and values.
+6. **Render and inspect.** Export the exact current SVG to PDF and PNG using requested dimensions, DPI, color settings, and fonts; add EPS/TIFF or other target formats when requested. Inspect the rendered previews for clipping, overlap, accidental crossings, wrong endpoints, tiny text, missing glyphs, and legend mismatch. Fix the source/spec and rerender; never patch only the preview.
+7. **Finalize provenance.** Record source version, spec/artwork hashes, every manual/scientific/style/export change, renderer command/version, font availability/embedding observations, dimensions/DPI/color checks, unresolved uncertainties, and any required human confirmation. Each PDF/PNG export record must include `path`, `renderer`, `version`, `command`, current `source_sha256`, and output `sha256`; the validator recomputes both hashes.
 
 ## Output set
 
@@ -64,23 +64,33 @@ Run the standard-library validator on the final delivery:
 ```bash
 python "$SKILL_ROOT/scripts/validate_delivery.py" \
   --case /input/case.json --result /app/output/result.json \
+  --spec /app/output/schematic-spec.json \
   --svg /app/output/schematic.svg --pdf /app/output/schematic.pdf \
   --png /app/output/schematic.png --provenance /app/output/provenance.json \
   --report /app/output/validation.json
 ```
 
-Run `python -m unittest discover -s tests -v` from the installed skill root for synthetic builder success/failure tests. Then independently compare every object and connector with the ledger, view both previews, verify a label remains editable, and confirm that unchanged source objects survived an edit. An export pass alone is not scientific validation.
+For a source-preserving edit without a builder spec, omit optional `--spec`. Run `python -m unittest discover -s tests -v` from the installed skill root for synthetic builder/edit/validator success and failure tests. Then independently compare every object and connector with the ledger, view both previews, verify a label remains editable, and confirm that unchanged source objects survived an edit. An export pass alone is not scientific validation.
 
 ## Minimal invocation — illustrative only, not a formal result
 
 ```bash
 SKILL_ROOT=/skills/weekly-skill
 python "$SKILL_ROOT/scripts/build_schematic.py" \
-  --spec /app/work/schematic-spec.json --output /app/output/schematic.svg
+  --spec /app/work/schematic-spec.json --output /app/output/schematic.svg --strict
+# Keep the exact final rebuild input as /app/output/schematic-spec.json.
 ```
 
-Here `schematic-spec.json` must be derived from the current case and contain real source IDs. The command illustrates only the interface; it is not a prepared answer or an official test output.
+For a sparse edit to existing SVG, the illustrative operation input is `[{"id":"label-1","text":"source-supported replacement","reason":"requested correction","source_ids":["src-1"],"actor":"agent"}]`; the illustrative outputs are an edited SVG and edit report:
+
+```bash
+python "$SKILL_ROOT/scripts/edit_svg.py" \
+  --source /app/work/original.svg --operations /app/work/edits.json \
+  --output /app/output/schematic.svg --report /app/output/edit-report.json
+```
+
+These inputs must be derived from the current case and contain real source IDs. The commands illustrate only the interfaces; they are not prepared answers or official test outputs. `edit_svg.py` rejects duplicate/missing IDs, stable-ID replacement, and implicit edits to text with child markup; edit a leaf `<text>` or rebuild from spec instead.
 
 ## Limitations
 
-The builder supports common rectilinear/radial schematic primitives, not arbitrary illustration, automatic scientific interpretation, semantic verification, or guaranteed journal compliance. Straight/polyline routing and text wrapping may need manual SVG adjustment. Automated checks cannot establish that an extracted relation is scientifically correct; visual and source review remain necessary.
+The builder supports common rectilinear/radial schematic primitives, not arbitrary illustration, automatic scientific interpretation, semantic verification, or guaranteed journal compliance. Text fit uses conservative deterministic estimates rather than renderer font metrics; obstacle routing uses rectangular node bounds and can still produce edge crossings or crowded labels. Warnings and font/glyph/geometry issues may need manual spec/SVG adjustment. PNG/PDF checks verify real file structure, not visual quality, DPI/color compliance, or font embedding. Automated checks cannot establish that an extracted relation is scientifically correct; visual and source review remain necessary.

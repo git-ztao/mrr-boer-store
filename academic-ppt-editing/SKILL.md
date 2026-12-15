@@ -27,10 +27,30 @@ Required at run time:
 
 - Read `/input/case.json` and `/input/task.md` in full.
 - Inspect actual `/input/materials`, `/input/resources`, the provided starting deck/template, and `environment/resources.yaml` when present. Do not infer a paper, figure, or domain from filenames or labels.
-- Python 3.10+ standard library runs the supplied validators. Deck creation/editing may use an available `python-pptx` or direct OOXML workflow. PDF text/render, OCR, font discovery, and Office rendering may use only tools actually listed or discovered in the environment.
+- Python 3.10+ standard library runs the supplied validators. The supplied executable engine uses direct OPC/OOXML for local edits and an actually available compatible `python-pptx` with Pillow for building/images; the synthetic tests used `python-pptx` 1.0.2. Discover and record runtime versions rather than assuming them. PDF text/render, OCR, font discovery, and Office rendering may use only tools actually listed or discovered in the environment.
 - Do not install globally, use credentials, upload files, or claim unavailable software. Record tool names and versions only after observing them.
 
 `python-pptx` does not provide complete support for every notes, master, chart, or OOXML feature. Preserve unsupported parts through package-level editing or another available editor; never silently discard them.
+
+## Executable engine: use it for actual PPTX objects
+
+Do not stop at a page plan or validator report. After reading the actual materials, translate the source-backed `page_plan.json` into the engine's JSON plan and invoke `scripts/pptx_engine.py`. Read [references/engine-schema.md](references/engine-schema.md) for all selectors, fit controls, limitations, and complete plan examples. Paths below are resolved from this installed Skill root.
+
+For new generation or a source-backed rebuild, run:
+
+```bash
+python scripts/pptx_engine.py build --plan /app/work/build-plan.json --output /app/work/versions/v001.pptx --change-log /app/work/change_records.json --audit /app/work/pptx_audit.json --require-notes
+```
+
+For targeted edits to a starting deck, run:
+
+```bash
+python scripts/pptx_engine.py edit --source /app/work/versions/v000-input.pptx --operations /app/work/edits.json --output /app/work/versions/v001.pptx --change-log /app/work/change_records.json --audit /app/work/pptx_audit.json --require-notes
+```
+
+The builder applies real template layouts/placeholders, writes editable text/pictures and embedded notes, proportionally contains bitmaps, and performs bounded text-fit estimation. The editor changes only selected shape/notes XML plus necessary media relationships/content types; untouched slide, chart, master/layout/theme, and notes parts retain their original bytes. It supports exact-name/ID text replacement, bounded fit estimation, picture insertion, shape movement/removal, and notes creation/update. Each run writes actual input/output hashes and detailed change records; deterministic ZIP metadata supports repeatability checks.
+
+The engine refuses ambiguous shapes/layouts, unsupported image fitting, unreadable inputs, and estimated overflow at the selected minimum. On failure, keep the prior snapshot, read the failure log, revise the plan/content without changing scientific facts, and rerun with a new version path. The engine does **not** extract evidence, render slides, prove font availability/glyph fit, or certify science. Complete the evidence map and actual render inspection separately. If the requested operation exceeds the documented engine boundary, use a direct OOXML operation only when you can validate it; otherwise deliver an honest partial rather than flattening or dropping content.
 
 ## Procedure
 
@@ -111,9 +131,9 @@ Run from the installed Skill root:
 python scripts/contract_guard.py validate --case /input/case.json --result /app/output/result.json --output-root /app/output
 python scripts/pptx_audit.py /app/output/presentation.pptx --json /app/work/final_pptx_audit.json --require-notes
 python scripts/specialized_check.py /app/output/evidence_map.json --page-count <actual-count>
-python tests/test_validators.py
+python -m unittest discover -s tests -p "test_*.py" -v
 ```
 
 The validators detect contract omissions, broken OOXML relationships, out-of-slide geometry, missing notes parts, and evidence-map errors. They do **not** certify scientific correctness, true glyph-level text fit, template visual fidelity, or presentation quality; source comparison and rendered human/agent visual inspection remain mandatory.
 
-**Illustrative only—not a formal case or prepared answer:** given an actual `/input/case.json`, paper, and template, invoke the workflow by reading the brief, scaffolding an early result with `python scripts/contract_guard.py scaffold --case /input/case.json --result /app/output/result.json`, then produce the listed artifacts and run the checks above. A successful command is only a technical check, not a benchmark score.
+**Illustrative only—not a formal case or prepared answer:** given an actual `/input/case.json`, paper, and template, read the brief and scaffold an early result with `python scripts/contract_guard.py scaffold --case /input/case.json --result /app/output/result.json`; build the evidence ledger/page plan, write `/app/work/build-plan.json` or `/app/work/edits.json`, invoke the appropriate engine command above, then copy the selected deck to `/app/output/presentation.pptx`, render and inspect it, complete the evidence/revision sidecars, and run all checks. A successful command is only a technical check, not a benchmark score.

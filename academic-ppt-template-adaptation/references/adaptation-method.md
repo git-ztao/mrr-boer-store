@@ -10,6 +10,8 @@ For every source slide, preserve a content signature: visible scientific text, n
 
 ## 2. Real inheritance and layout mapping
 
+Use `scripts/pptx_engine.py adapt` with the schema in `engine-schema.md` for the actual migration. It imports target dependency graphs and rewires source-slide layout relationships without rebuilding unrelated source objects. Inspect its emitted map/audit and augment them with content/evidence roles; a command does not replace rendered review.
+
 A valid slide normally relates to a slide layout, which relates to a slide master, which relates to a theme. Record this chain from relationship files. Creating similarly colored text boxes does not establish inheritance.
 
 Map placeholders by semantic type (`title`, `body`, `picture`, and others as observed) and `idx`, with geometry as a secondary clue. Placeholder inheritance can derive position, size, font, and color from layout/master; avoid unnecessary direct overrides. Multiple same-type placeholders require explicit mapping, not arbitrary document order.

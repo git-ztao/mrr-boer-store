@@ -29,13 +29,12 @@ from pptx import Presentation  # noqa: E402
 LAYOUT = "Synthetic Evidence"
 
 
-def png_bytes(color=(40, 120, 200, 255)):
-    """Return a valid 4 x 3 RGBA PNG without an image dependency."""
+def png_bytes(color=(40, 120, 200, 255), width=4, height=3):
+    """Return a valid RGBA PNG without an image dependency."""
     def chunk(kind, data):
         checksum = zlib.crc32(kind + data) & 0xFFFFFFFF
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", checksum)
 
-    width, height = 4, 3
     ihdr = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
     row = b"\x00" + bytes(color) * width
     return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr)
@@ -398,6 +397,105 @@ class DeckToolTests(unittest.TestCase):
         self.assertEqual([], errors)
         self.assertEqual([], warnings)
         self.assertEqual(2, metadata["slide_count"])
+
+    def test_cjk_text_is_explicitly_fitted_without_autofit(self):
+        from pptx.enum.text import MSO_AUTO_SIZE
+        spec = self.spec()
+        spec["slides"][0]["claim"]["text"] = "合成研究主张需要保留条件并且不能依赖PowerPoint自动缩小字体" * 2
+        spec["slides"][0]["body_box"] = {"x": 0.65, "y": 1.4, "width": 5.6, "height": 3.8}
+        self.write_spec(spec)
+        report = build_deck.build(self.build_args())
+        sizes = report["slides"][0]["body_fonts_pt"]
+        self.assertGreaterEqual(sizes[0], 16)
+        self.assertTrue(all(size >= 14 for size in sizes[1:]))
+        presentation = Presentation(self.output)
+        body = next(shape for shape in presentation.slides[0].shapes if shape.name == "Evidence Body s1")
+        self.assertEqual(MSO_AUTO_SIZE.NONE, body.text_frame.auto_size)
+        errors, _, _ = audit_pptx.audit(self.output, spec, self.root)
+        self.assertEqual([], errors)
+
+    def test_impossible_body_text_fails_instead_of_shrinking_below_minimum(self):
+        spec = self.spec()
+        spec["slides"][0]["claim"]["text"] = "An intentionally impossible synthetic claim " * 12
+        spec["slides"][0]["body_box"] = {"x": 0.65, "y": 1.4, "width": 2.1, "height": 0.5}
+        self.write_spec(spec)
+        with self.assertRaisesRegex(ValueError, "readable minimum sizes"):
+            build_deck.build(self.build_args())
+        self.assertFalse(self.output.exists())
+
+    def test_figure_box_preserves_source_aspect_ratio_and_alt_text(self):
+        self.image.write_bytes(png_bytes(width=8, height=2))
+        spec = self.spec()
+        self.write_spec(spec)
+        report = build_deck.build(self.build_args())
+        figure = report["slides"][0]["figures"][0]
+        box = figure["picture_box"]
+        self.assertAlmostEqual(4.0, box[2] / box[3], places=5)
+        self.assertTrue(figure["aspect_ratio_preserved_before_crop"])
+        presentation = Presentation(self.output)
+        picture = next(shape for shape in presentation.slides[0].shapes if shape.shape_type == 13)
+        self.assertAlmostEqual(4.0, picture.width / picture.height, places=4)
+        self.assertIn("Synthetic Figure S1", picture._element.nvPicPr.cNvPr.get("descr"))
+        errors, _, _ = audit_pptx.audit(self.output, spec, self.root)
+        self.assertEqual([], errors)
+
+    def test_audit_detects_real_text_overflow_and_wrong_layout_index(self):
+        spec = self.spec()
+        for slide in spec["slides"]:
+            slide["layout"] = 1
+        self.write_spec(spec)
+        build_deck.build(self.build_args())
+        presentation = Presentation(self.output)
+        body = next(shape for shape in presentation.slides[0].shapes if shape.name == "Evidence Body s1")
+        body.height = 200000
+        presentation.save(self.output)
+        errors, _, _ = audit_pptx.audit(self.output, spec, self.root)
+        self.assertTrue(any("estimated text height" in error for error in errors), errors)
+        wrong = copy.deepcopy(spec)
+        wrong["slides"][0]["layout"] = 2
+        errors, _, _ = audit_pptx.audit(self.output, wrong, self.root)
+        self.assertTrue(any("template layout index 2" in error for error in errors), errors)
+
+    def test_adaptation_rebuild_replaces_only_managed_evidence_shapes(self):
+        starting = self.root / "repeatable-start.pptx"
+        source = Presentation(self.template)
+        for number in (1, 2):
+            slide = source.slides.add_slide(source.slide_layouts[1])
+            slide.notes_slide.notes_text_frame.text = f"Old notes {number}"
+        source.save(starting)
+        spec = self.spec()
+        spec["slides"][0]["source_slide"] = 1
+        spec["slides"][1]["source_slide"] = 2
+        self.write_spec(spec)
+        build_deck.build(self.build_args(template=None, starting_deck=starting))
+        second = self.root / "second-adaptation.pptx"
+        args = self.build_args(template=None, starting_deck=self.output)
+        args.output = second
+        args.evidence = self.root / "second.csv"
+        args.build_report = self.root / "second.json"
+        build_deck.build(args)
+        presentation = Presentation(second)
+        for index, slide in enumerate(presentation.slides, 1):
+            names = [shape.name for shape in slide.shapes]
+            self.assertEqual(1, sum(name.startswith("Citations ") for name in names))
+            expected_captions = 1 if index == 1 else 0
+            self.assertEqual(expected_captions, sum(name.startswith("Caption ") for name in names))
+            self.assertEqual(expected_captions, sum(name.startswith("Evidence Figure ") for name in names))
+
+    def test_validation_rejects_bad_boxes_crop_totals_and_duplicate_notes(self):
+        original = self.spec()
+        bad_box = copy.deepcopy(original)
+        bad_box["slides"][0]["body_box"] = {"x": -1, "y": 1, "width": 2, "height": 2}
+        errors, _ = validate_deck.validate(bad_box)
+        self.assertTrue(any("body_box.x" in error for error in errors))
+        bad_crop = copy.deepcopy(original)
+        bad_crop["slides"][0]["figures"][0]["crop"] = {"left": 0.6, "right": 0.5}
+        errors, _ = validate_deck.validate(bad_crop)
+        self.assertTrue(any("left + right" in error for error in errors))
+        duplicate_notes = copy.deepcopy(original)
+        duplicate_notes["slides"][0]["notes"]["text"] = duplicate_notes["slides"][0]["claim"]["text"]
+        _, warnings = validate_deck.validate(duplicate_notes)
+        self.assertTrue(any("duplicates one visible element" in warning for warning in warnings))
 
     def test_cli_failure_exit_codes(self):
         spec = self.spec()

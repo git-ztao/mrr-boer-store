@@ -40,7 +40,7 @@ Color is redundant encoding, never the only carrier of scientific meaning. Every
 
 1. Draw groups/containers before nodes and connectors. Preserve nesting depth.
 2. Place upstream-to-downstream reading order consistently; branches and feedback must remain explicit rather than being forced into a line.
-3. Route to node boundaries, not hidden centers. Use the builder's explicit `points` for important bends. Arrowheads must touch the intended target and no other node.
+3. Route to node boundaries, not hidden centers. Use named ports and `via` for important orthogonal bends, or full-boundary `points` for a deliberate manual route. Arrowheads must touch the intended target and no other node.
 4. Check source and target endpoints in the SVG and preview. A visually nearby connector is not evidence of a relationship.
 5. Maintain readable type at final physical size, adequate contrast, aligned panels, and consistent labels. Use panel letters only when requested or needed by the source.
 6. At small size, prefer simplifying decoration or adding a panel over shrinking essential text. Never remove required entities to make layout easier.
@@ -54,32 +54,40 @@ Color is redundant encoding, never the only carrier of scientific meaning. Every
   "width": 1200, "height": 700,
   "title": "source-supported title",
   "font_family": "Arial, Helvetica, sans-serif",
-  "font_size": 18,
+  "font_size": 18, "min_font_size": 9,
+  "text_fit": "shrink|error", "routing": "orthogonal|straight",
   "metadata": {"case_id":"copied runtime ID", "source_ids":["src-1"]},
   "groups": [{"id":"g1","label":"...","x":20,"y":60,"width":400,"height":300,
               "fill":"#f7f7f7","stroke":"#555555","evidence":["src-1"]}],
   "nodes": [{"id":"n1","label":"...","x":60,"y":120,"width":150,"height":60,
              "shape":"rounded|rect|ellipse|diamond","fill":"#ffffff",
+              "min_font_size":9,"text_fit":"shrink|error",
              "stroke":"#222222","evidence":["src-1:page 2"]}],
   "edges": [{"id":"e1","source":"n1","target":"n2",
              "kind":"directed|causal|sequence|inhibition|association|uncertain",
-             "label":"optional relation", "evidence":["src-1:page 2"],
-             "points":[[x1,y1],[x2,y2],"..."]}],
+             "source_port":"auto|north|south|east|west",
+              "target_port":"auto|north|south|east|west",
+              "label":"optional relation", "evidence":["src-1:page 2"],
+             "via":[[bend_x,bend_y]]}],
   "legend": [{"label":"...","kind":"directed|inhibition|association|uncertain|node",
               "color":"#222222","evidence":["src-1"]}],
   "footnotes": ["not to scale; uncertainty statement"]
 }
 ```
 
-Coordinates use SVG's top-left origin; node `x/y/width/height` define its bounding box. IDs must be unique and contain only letters, digits, `_`, `.`, or `-`. `points` is optional and replaces automatic endpoint routing, so all points must be deliberate and visible. Evidence arrays are copied to `data-evidence`; metadata is embedded as JSON in SVG `<metadata>`. Labels remain SVG `<text>`, not rasterized or converted to paths. Shapes and connectors have stable IDs and named layers.
+Coordinates use SVG's top-left origin; node `x/y/width/height` define its bounding box. IDs must be unique and contain only letters, digits, `_`, `.`, or `-`. Automatic orthogonal routing starts/ends on actual rounded/rectangular/ellipse/diamond boundaries, avoids inflated rectangular node obstacles, and tries a stable sequence of port pairs when both ports are `auto`. Use named `source_port`/`target_port` and optional `via` points to preserve important topology. `via` requests orthogonal intermediate waypoints. Alternatively, `points` is a complete manual polyline, cannot be combined with `via`, and must contain non-zero segments whose first/last points lie on the actual source/target shape boundaries; centers are rejected. `routing=straight` is available for intentional direct connectors.
 
-The builder intentionally does not infer entities, relations, journal settings, or scientific names. It rejects malformed numbers, duplicate IDs, missing endpoints, invalid relations, unsupported shapes, and out-of-canvas groups/nodes. Warnings about probable label overflow require visual review, not automatic scientific acceptance.
+Text is wrapped at word/CJK boundaries and fitted down to `min_font_size`; `text_fit=error` forbids shrinking. Impossible fit is an error, while shrinkage, proper edge crossings, overlong edge labels, unrelated-node crossings, and annotation overlap are warnings. Run with `--strict` to retain the SVG but return failure whenever warnings remain. Annotation rows are wrapped and bottom-reserved deterministically. Text fitting uses conservative character estimates, so actual font/glyph inspection is still required. Unevidenced groups/legend items are marked decorative and must not carry scientific containment or category claims.
+
+Evidence arrays are copied to `data-evidence`; metadata is embedded as JSON in SVG `<metadata>`. Labels remain SVG `<text>`, not rasterized or converted to paths. Shapes and connectors have stable IDs, named layers, geometry attributes, and semantic route points. The builder intentionally does not infer entities, relations, journal settings, or scientific names. It rejects malformed numbers, duplicate IDs, missing endpoints, invalid relations, unsupported shapes/ports, degenerate routes, and out-of-canvas geometry. A warning-free build is not scientific acceptance.
 
 ## 5. Source-preserving edits
 
 Before editing, hash the original and make a working copy. Inventory its object IDs and text. For every change record `object_id`, `field`, `before`, `after`, `reason`, `source_ids`, and `actor` (`agent` or actually observed human action). Preserve all unrelated XML nodes where practical; do not replace selectable text with outlines or embed a screenshot. If source art is only PDF/PNG, label the result a reconstruction and list features that could not be recovered.
 
-After editing, compare original and new SVG object inventories. A requested label change should not silently alter connector direction, group membership, units, or unrelated colors. Rebuild all exports from the edited source and update hashes.
+`scripts/edit_svg.py --source original.svg --operations edits.json --output edited.svg --report edit-report.json` applies sparse UTF-8 source-span edits rather than serializing the whole XML tree. Operations are a non-empty array (or `{"operations":[...]}`) containing either `{"id":"...","text":"..."}` or `{"id":"...","attribute":"fill","value":"..."}`; attribute removal uses `"remove":true`. Each accepts `reason`, `source_ids`, and `actor`. It preserves unrelated bytes, escapes XML, writes atomically, refuses source=output, duplicate/missing IDs, duplicate/overlapping edits, stable-ID replacement, and implicit replacement of text containing child markup. Use a leaf `<text>` target or rebuild from the builder spec. The report records source/output SHA-256 and structured before/after changes.
+
+After editing, compare original and new SVG object inventories and inspect the diff. A requested label change should not silently alter connector direction, group membership, units, or unrelated colors. Geometry/style edits may require route and text-fit review. Rebuild all exports from the edited source and update hashes.
 
 ## 6. Export and inspection
 
@@ -96,7 +104,7 @@ If the requested format cannot be produced, retain source and partials, mark tha
 
 ## 7. Provenance and result contract
 
-A useful `provenance.json` has top-level `sources`, `elements`, `changes`, and `exports`. `elements` should cover every required entity, relation, numeric label, and meaningful visual encoding; each names an `svg_id` present in the final source. `exports` records renderer, version, command, source hash, output hash, dimensions, and individual check outcomes. The validator checks structural traceability, not whether the cited source truly supports the claim.
+A useful `provenance.json` has top-level `sources`, `elements`, `changes`, and `exports`. `elements` must cover every builder spec group/node/edge as well as every required entity, relation, numeric label, and meaningful visual encoding; each names an `svg_id` present in the final source. Every PDF/PNG `exports` record requires `path`, `renderer`, `version`, `command`, `source_sha256`, and `sha256`, plus dimensions/DPI/color/font checks where observed. The validator recomputes current SVG/export hashes, checks required-object coverage, verifies PNG chunk boundaries/CRC/IEND and PDF final startxref/EOF structure, and rejects `complete` if any check fails. It still does not establish visual quality, font embedding, DPI/color compliance, journal compliance, or whether a cited source truly supports a claim.
 
 Build `result.json` by starting with the actual `output_contract`, not by guessing keys from this document. Add requested main-result/artifact data in the expected fields and retain `case_id`. Include source references, uncertainties, and changes in the contract-designated locations; if the contract permits additional fields, use `sources`, `uncertainty`, and `changes`. Null or empty values must be explained by status and limitations. Never report a score or human approval not observed.
 

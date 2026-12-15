@@ -6,8 +6,8 @@ This Skill addresses evidence-safe generation and local iteration of academic sl
 
 ## 好作品
 
-Read the actual case and materials, create an evidence ledger and page plan, generate or locally edit an editable PPTX using the supplied template, insert only traceable figures, add notes, render PDF/PNG, inspect every page, and deliver contract-preserving metadata. `SKILL.md` is the entry point; detailed methods and recovery rules are in `references/`; standard-library checks and synthetic tests are in `scripts/` and `tests/`.
+Read the actual case and materials, create an evidence ledger and page plan, then invoke the supplied `scripts/pptx_engine.py` to generate or locally edit a real editable PPTX. The builder uses actual template layouts/placeholders, proportional image containment, bounded text-fit estimation, and embedded notes. The direct-OOXML editor preserves unaffected package parts, supports targeted text/geometry/image/notes operations, and records deterministic input/output hashes and changes. Render PDF/PNG, inspect every page, and deliver contract-preserving metadata. `SKILL.md` and `references/engine-schema.md` give explicit invocation and schemas; validators and real-PPTX synthetic success/failure tests are in `scripts/` and `tests/`.
 
 ## 好效果
 
-No official case, baseline Agent comparison, score, or quality improvement has been run or is claimed in this submission. Reusable evidence, OOXML, revision, and contract checks are provided so actual case outcomes can be independently evaluated. The synthetic fixtures test validator behavior only and are not prepared answers.
+No official case, baseline Agent comparison, score, or quality improvement has been run or is claimed in this submission. Reusable build/edit tools, evidence/OOXML/revision/contract checks, and generated real-PPTX synthetic tests support independent evaluation. The tests exercise editable construction, notes, proportional images, deterministic output, package preservation, and transactional failures; they are not prepared answers and do not certify rendering or scientific quality.

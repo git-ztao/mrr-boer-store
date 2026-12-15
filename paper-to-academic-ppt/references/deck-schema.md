@@ -34,7 +34,7 @@ Each slide has:
 - `citations`: nonempty list of `{ "text": "short faithful citation/locator", "source_refs": ["P3"] }`;
 - `notes`: `{ "text": "transition, emphasis, conditions, backup", "source_refs": ["P3"] }`;
 - optional `limitations`: list of evidence-mapped text objects;
-- optional `seconds` for rehearsal allocation and `body_box` (`x`, `y`, `width`, `height`, inches) for layout;
+- optional `seconds` for rehearsal allocation, `body_box` and `citation_box` (`x`, `y`, `width`, `height`, nonnegative inches with positive sizes) for deterministic layout;
 - `source_slide`: one-based source slide index, required for starting-deck adaptation.
 
 One slide has one central claim. Titles and claims must be nonempty. Notes must be nonempty and are checked for exact visible-text duplication; semantic duplication still needs manual review. The sum of supplied `seconds` should fit duration; validator warns when it exceeds.
@@ -60,7 +60,7 @@ Uncertainty records have `id`, `kind`, `description`, `impact`, optional `affect
 
 For new decks, `build_deck.py` adds slides using the selected actual layout. A template with existing slides is rejected as ambiguous; use it as a starting deck only when the task truly requests adaptation. For adaptation, every output slide maps one-to-one to an existing source slide, slide count must match, and the builder does not reorder/delete source slides.
 
-The builder places claim and bullets in a native body text frame, figures as native picture shapes, citations in a small native text box, and notes in native notes. It preserves other starting-deck objects where possible. It writes a CSV with slide/element/source locator rows for claims, bullets, figures, citations, limitations, and notes.
+The builder places claim and bullets in a native body text frame, figures as native picture shapes, citations in a small native text box, and notes in native notes. It preserves other starting-deck objects where possible. Figure boxes are aspect-preserving before any declared crop; captions receive deterministic fitted height and alternative text. The builder routes the body around visual columns, disables automatic font shrinking, sets explicit fitted sizes, and fails on unreadable overflow or object collisions. `citation_box` resolves footer/citation conflicts without covering objects. Repeated adaptation replaces only its own managed figure/caption/citation objects. It writes a CSV with slide/element/source locator rows for claims, bullets, figures, citations, limitations, and notes.
 
 ## Beyond automated checks
 

@@ -27,8 +27,22 @@ At run time:
 
 - Read `/input/case.json` and `/input/task.md` fully. Inspect actual `/input/materials`, `/input/resources`, starting deck, target template, and `environment/resources.yaml` when present.
 - Read the actual `output_contract` before choosing artifact names or result fields. Fixed page count, template, audience/time, full-source, and uncertainty requirements override generic style rules.
-- Python 3.10+ standard library runs the supplied OOXML and contract validators. Use only available PPTX/OOXML, PDF, OCR, font-discovery, and Office-rendering tools. Do not install globally, use credentials, upload, or claim unobserved software state.
+- Python 3.10+ standard library runs the supplied OOXML and contract validators. The supplied executable engine uses direct OPC/OOXML for adaptation and an actually available compatible `python-pptx`/Pillow for images and notes support; the synthetic tests used `python-pptx` 1.0.2. Discover and record runtime versions rather than assuming them. Use only available PDF, OCR, font-discovery, and Office-rendering tools. Do not install globally, use credentials, upload, or claim unobserved software state.
 - High-level PPTX libraries can lose masters, notes, charts, embedded workbooks, animations, or unsupported XML. Compare package inventories after saving and use direct OOXML or another available editor when necessary.
+
+## Executable adaptation engine: invoke it on the real decks
+
+A layout map alone is not an adapted presentation. After inventorying the actual source and target, write the engine plan and invoke the direct-OOXML adapter. Read [references/engine-schema.md](references/engine-schema.md) for the full JSON schema, selector rules, and build/edit fallback commands. Run from this installed Skill root:
+
+```bash
+python scripts/pptx_engine.py adapt --source /app/work/versions/source-input.pptx --template /app/work/versions/target-template.pptx --plan /app/work/adapt-plan.json --output /app/work/versions/v001-adapted.pptx --template-map /app/work/template_map.json --deviations /app/work/layout_deviations.json --change-log /app/work/change_records.json --audit /app/work/template_audit.json --require-notes
+```
+
+Use `default_layout` for a deck-wide actual target layout or a per-slide `layout`; integer layout selectors are zero-based and names must match exactly and uniquely. Map selected source objects by exact shape name/ID to semantic target placeholders (`title`, `body:1`, `pic:2`, etc.). Add bounded `fit_text` rules and proportional image-containment rules. Omit `notes` to preserve original notes; provide it only for an intentional logged replacement. Set `resize_geometry` false only when dimensions already match or explicit independent geometry is preferred.
+
+The adapter starts from the source package rather than rebuilding slides. It imports the selected target layout → master → theme dependency graph with collision-free part names, adds the imported master to the presentation, and rewires every slide's actual layout relationship. Source charts, workbooks, notes, media, animations, and unsupported XML remain unless a selected operation changes them. Placeholder assignment can remove explicit text geometry and direct font/size/color overrides to enable real target inheritance. Image operations retain original media and use one uniform contain scale; no crop/fill is silently applied. Text fitting is only a deterministic estimate with a declared minimum and fail/warn policy.
+
+Every successful run writes a structural audit, per-slide template map, whole-deck `uninspected`/`partial` deviation records, hashes, and detailed package-preservation/change records. Deterministic ZIP metadata supports repeated-run comparison. The engine refuses ambiguous objects/layouts, missing required geometry, unsupported image operations, and fail-policy overflow. It does **not** render, inspect fonts/glyphs, validate scientific fidelity, or claim visual parity. Its generated deviations are deliberately not `pass`; replace them only after actual final-render inspection. On failure, keep the source snapshot, inspect the failure log, correct the plan, and write a new version rather than overwriting the only good deck.
 
 ## Procedure
 
@@ -42,7 +56,7 @@ Follow [references/adaptation-method.md](references/adaptation-method.md) for in
 
 ### 2. Create an explicit layout mapping
 
-Write `/app/work/template_map.json`: for every source/new page, record content role, chosen target master/layout part, placeholder mapping by type/index, fallback objects if no suitable placeholder exists, and required exceptions. Use actual target layouts rather than visually recreating them with unrelated text boxes.
+Write `/app/work/adapt-plan.json`, then let the engine emit `/app/work/template_map.json` with every source/output slide, chosen target master/layout part, and placeholder mapping. Add content role/evidence references and any external fallback objects/exceptions to the delivered map. Use actual target layouts rather than visually recreating them with unrelated text boxes.
 
 Preserve target theme and master/layout relationships. Do not replace theme colors/fonts with hard-coded approximations unless the case explicitly requires exact direct formatting and no theme route exists. Record any fallback and why it is necessary. If no layout fits, choose the nearest permitted layout and document added editable objects; do not silently modify the target master.
 
@@ -110,9 +124,9 @@ Run from the installed Skill root:
 python scripts/contract_guard.py validate --case /input/case.json --result /app/output/result.json --output-root /app/output
 python scripts/pptx_audit.py /app/output/presentation.pptx --json /app/output/template_audit.json --require-notes
 python scripts/specialized_check.py /app/output/layout_deviations.json --slide-count <actual-count>
-python tests/test_validators.py
+python -m unittest discover -s tests -p "test_*.py" -v
 ```
 
 The checks cover contract omissions, OOXML relationships, page geometry, layout/theme inventory, notes parts, and deviation-record coverage. They cannot prove font availability, true text fit, scientific fidelity, visual parity, or presentation quality; inspect actual sources and final renders.
 
-**Illustrative only—not a formal case or prepared answer:** given an actual starting deck and target template, scaffold with `python scripts/contract_guard.py scaffold --case /input/case.json --result /app/output/result.json`, audit both packages, write a layout map, adapt all slides, render and inspect them, then run the commands above. Do not infer a template or expected page count from this example.
+**Illustrative only—not a formal case or prepared answer:** given an actual starting deck and target template, scaffold with `python scripts/contract_guard.py scaffold --case /input/case.json --result /app/output/result.json`, audit both packages, write `/app/work/adapt-plan.json`, invoke the engine command above to adapt all slides and emit the actual map/deviations, render and inspect every page, then copy the selected deck and finalized sidecars to `/app/output` and run all checks. Do not infer a template or expected page count from this example.

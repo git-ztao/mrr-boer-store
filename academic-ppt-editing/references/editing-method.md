@@ -66,6 +66,8 @@ Use native editable tables for small supplied tables. For large tables, select o
 
 ## 5. Editable OOXML practice
 
+Use the JSON-driven `scripts/pptx_engine.py build` or `edit` command documented in `engine-schema.md` for actual slide objects. Its local editor retains unmodified package-member bytes and logs the exact changes; its text-fit result remains an estimate pending rendered inspection.
+
 A `.pptx` is an OPC ZIP package. Before editing, inventory `ppt/presentation.xml`, slide relationships, `slideLayouts`, `slideMasters`, `theme`, notes, media, and content types. Add slides through an actual target layout. A visually similar rectangle with a text box does not establish placeholder or layout inheritance.
 
 When using a high-level library, verify that saving has not dropped notes, unsupported shapes, embedded workbooks, animations, or custom XML. If it does, use direct package editing or another available tool. Preserve relationship IDs unless updating all references, and keep content-type overrides/defaults consistent.

@@ -60,7 +60,7 @@ Choose a reading direction only after the topology is known. Main material paths
 
 For procedures, align number badges with operations and retain branch/loop labels. For roadmaps, group stages by actual progression and use dependency arrows, not chronological assumptions. Local enlargements need a clear parent-region indicator and must not introduce extra interfaces.
 
-Use an explicit coordinate system. The builder expects coordinates in SVG user units and does not auto-route or infer topology. This determinism makes changes inspectable; it does not guarantee good layout. Revise coordinates while keeping scientific IDs stable.
+Use an explicit coordinate system. The builder preserves complete explicit node geometry, places omitted nodes into deterministic free grid cells, and routes connections on an orthogonal visibility grid around unrelated nodes. Supply `connections[].waypoints` when a source-preserving route needs a specific corridor. Node labels/details are wrapped for English, CJK, and long tokens and fitted together; the build fails instead of allowing overlap or shrinking below minimum sizes. This determinism makes changes inspectable, but rendered-pixel review is still required. Revise coordinates while keeping scientific IDs stable.
 
 ## 6. Source-preserving edits
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build/adapt an editable PPTX from a validated deck spec using python-pptx."""
+"""Build/adapt editable PPTX with explicit text fit and deterministic geometry."""
 from __future__ import annotations
 
 import argparse
@@ -7,10 +7,16 @@ import csv
 import hashlib
 import importlib.metadata
 import json
+import math
 import sys
 from pathlib import Path
 
-from validate_deck import is_int, validate
+from text_layout import fit_paragraphs, paragraph_height
+from validate_deck import is_int, load_json, validate
+
+EMU_PER_INCH = 914400
+PT_PER_INCH = 72.0
+MANAGED_PREFIXES = ("Evidence Figure ", "Caption ", "Citations ")
 
 
 def sha256(path):
@@ -31,17 +37,21 @@ def select_layout(prs, value):
         if value >= len(prs.slide_layouts):
             raise ValueError(f"layout index {value} is out of range")
         return prs.slide_layouts[value]
-    for layout in prs.slide_layouts:
-        if layout.name == value:
-            return layout
-    raise ValueError(f"layout named {value!r} not found; available: {[x.name for x in prs.slide_layouts]}")
+    matches = [layout for layout in prs.slide_layouts if layout.name == value]
+    if len(matches) > 1:
+        raise ValueError(f"layout name {value!r} is ambiguous; use its zero-based index")
+    if not matches:
+        raise ValueError(f"layout named {value!r} not found; available: {[x.name for x in prs.slide_layouts]}")
+    return matches[0]
 
 
 def body_shape(slide):
     try:
         from pptx.enum.shapes import PP_PLACEHOLDER
         excluded = {PP_PLACEHOLDER.TITLE, PP_PLACEHOLDER.CENTER_TITLE, PP_PLACEHOLDER.SUBTITLE,
-                    PP_PLACEHOLDER.FOOTER, PP_PLACEHOLDER.DATE, PP_PLACEHOLDER.SLIDE_NUMBER}
+                    PP_PLACEHOLDER.FOOTER, PP_PLACEHOLDER.DATE, PP_PLACEHOLDER.SLIDE_NUMBER,
+                    PP_PLACEHOLDER.PICTURE, PP_PLACEHOLDER.CHART, PP_PLACEHOLDER.TABLE,
+                    PP_PLACEHOLDER.MEDIA_CLIP}
         for shape in slide.placeholders:
             if shape.placeholder_format.type not in excluded and shape.has_text_frame:
                 return shape
@@ -50,20 +60,99 @@ def body_shape(slide):
     return None
 
 
-def set_text(shape, slide_spec, Inches, Pt):
+def rect(left, top, width, height):
+    return tuple(float(value) / EMU_PER_INCH for value in (left, top, width, height))
+
+
+def overlaps(a, b, gap=0.0):
+    return (a[0] < b[0] + b[2] + gap and a[0] + a[2] + gap > b[0]
+            and a[1] < b[1] + b[3] + gap and a[1] + a[3] + gap > b[1])
+
+
+def apply_box(shape, box, Inches):
+    shape.left, shape.top = Inches(box[0]), Inches(box[1])
+    shape.width, shape.height = Inches(box[2]), Inches(box[3])
+
+
+def usable_points(shape):
     frame = shape.text_frame
-    frame.clear()
+    width = (shape.width - frame.margin_left - frame.margin_right) / 12700.0
+    height = (shape.height - frame.margin_top - frame.margin_bottom) / 12700.0
+    return width, height
+
+
+def configure_frame(shape):
+    from pptx.enum.text import MSO_AUTO_SIZE
+    frame = shape.text_frame
     frame.word_wrap = True
+    frame.auto_size = MSO_AUTO_SIZE.NONE
+    return frame
+
+
+def _bullet_mode(paragraph, enabled):
+    from pptx.oxml.xmlchemy import OxmlElement
+    ppr = paragraph._p.get_or_add_pPr()
+    for tag in ("buNone", "buChar", "buAutoNum"):
+        for child in list(ppr.findall("{http://schemas.openxmlformats.org/drawingml/2006/main}" + tag)):
+            ppr.remove(child)
+    node = OxmlElement("a:buChar" if enabled else "a:buNone")
+    if enabled:
+        node.set("char", "•")
+    ppr.append(node)
+
+
+def set_title(shape, slide_spec, Pt):
+    frame = configure_frame(shape)
+    frame.clear()
+    paragraph = frame.paragraphs[0]
+    paragraph.text = slide_spec["title"]
+    paragraph.space_after = Pt(0)
+    width, height = usable_points(shape)
+    size = fit_paragraphs([{"text": slide_spec["title"], "base": 28, "min": 20,
+                            "bold": True, "space_after": 0}], width, height)[0]
+    paragraph.font.size = Pt(size)
+    paragraph.font.bold = True
+    return size
+
+
+def set_text(shape, slide_spec, Pt):
+    frame = configure_frame(shape)
+    frame.clear()
+    bullets = slide_spec.get("bullets", [])
+    items = [{"text": slide_spec["claim"]["text"], "base": 18, "min": 16, "bold": True, "space_after": 7}]
+    items += [{"text": bullet["text"], "base": 16, "min": 14, "space_after": 5} for bullet in bullets]
+    width, height = usable_points(shape)
+    sizes = fit_paragraphs(items, width, height)
     claim = frame.paragraphs[0]
     claim.text = slide_spec["claim"]["text"]
     claim.font.bold = True
-    claim.font.size = Pt(18)
-    for bullet in slide_spec.get("bullets", []):
+    claim.font.size = Pt(sizes[0])
+    claim.space_after = Pt(7)
+    claim.line_spacing = 1.08
+    _bullet_mode(claim, False)
+    for bullet, size in zip(bullets, sizes[1:]):
         paragraph = frame.add_paragraph()
         paragraph.text = bullet["text"]
         paragraph.level = 0
-        paragraph.font.size = Pt(16)
-    return frame
+        paragraph.font.size = Pt(size)
+        paragraph.space_after = Pt(5)
+        paragraph.line_spacing = 1.08
+        _bullet_mode(paragraph, True)
+    return sizes
+
+
+def set_single_text(shape, text, base, minimum, Pt, bold=False):
+    frame = configure_frame(shape)
+    frame.clear()
+    paragraph = frame.paragraphs[0]
+    paragraph.text = text
+    paragraph.space_after = Pt(0)
+    width, height = usable_points(shape)
+    size = fit_paragraphs([{"text": text, "base": base, "min": minimum,
+                            "bold": bold, "space_after": 0}], width, height)[0]
+    paragraph.font.size = Pt(size)
+    paragraph.font.bold = bold
+    return size
 
 
 def set_notes(slide, text):
@@ -77,6 +166,13 @@ def set_notes(slide, text):
             shape.text_frame.text = text
             return "notes_body_placeholder"
     raise ValueError("native notes body is unavailable in this python-pptx/runtime")
+
+
+def remove_managed(slide):
+    for shape in list(slide.shapes):
+        if shape.name.startswith(MANAGED_PREFIXES):
+            element = shape._element
+            element.getparent().remove(element)
 
 
 def evidence_rows(spec):
@@ -96,19 +192,72 @@ def evidence_rows(spec):
         yield base + ["notes", slide["id"] + ":notes", notes["text"], ";".join(notes["source_refs"]), "", ""]
 
 
+def _inside_canvas(box, prs, label):
+    width, height = prs.slide_width / EMU_PER_INCH, prs.slide_height / EMU_PER_INCH
+    if box[0] < 0 or box[1] < 0 or box[0] + box[2] > width + 1e-6 or box[1] + box[3] > height + 1e-6:
+        raise ValueError(f"{label} extends outside the slide: {box}")
+
+
+def caption_box_for(figure):
+    """Allocate enough deterministic height for the complete caption at >=8 pt."""
+    text = f'{figure["label"]}: {figure["caption"]} | {figure["attribution"]}'
+    usable_width = max(1.0, figure["width"] - 0.20) * PT_PER_INCH
+    content = paragraph_height(text, usable_width, 8, space_after=0)
+    height = max(0.46, (content + 7.2) / PT_PER_INCH + 0.04)
+    if height > 1.25:
+        raise ValueError(f'caption for {figure["id"]} needs more than 1.25 inches; shorten it or widen the figure')
+    return (figure["x"], figure["y"] + figure["height"] + 0.03, figure["width"], height)
+
+
+def route_body(initial, figures):
+    """Shrink/move the body around right/left visual columns, never through evidence."""
+    box = list(initial)
+    for obstacle in figures:
+        if not overlaps(box, obstacle):
+            continue
+        right = box[0] + box[2]
+        obstacle_right = obstacle[0] + obstacle[2]
+        if obstacle[0] >= box[0] + box[2] * 0.40:
+            right = min(right, obstacle[0] - 0.20)
+            box[2] = right - box[0]
+        elif obstacle_right <= box[0] + box[2] * 0.60:
+            new_left = max(box[0], obstacle_right + 0.20)
+            box[2] = right - new_left
+            box[0] = new_left
+        else:
+            raise ValueError("figure intersects the central body column; set an explicit body_box or move the figure")
+        if box[2] < 2.0:
+            raise ValueError("figures leave less than 2 inches for body text; adjust body_box/figure geometry")
+    return tuple(box)
+
+
+def protected_shapes(slide, exclude):
+    result = []
+    for shape in slide.shapes:
+        if shape in exclude:
+            continue
+        if shape.has_text_frame and not shape.text.strip() and shape.is_placeholder:
+            continue
+        result.append((shape.name, rect(shape.left, shape.top, shape.width, shape.height)))
+    return result
+
+
 def build(args):
     try:
         from pptx import Presentation
+        from pptx.parts.image import Image
         from pptx.util import Inches, Pt
     except ImportError as exc:
         raise RuntimeError("python-pptx is not installed in this runtime; validators remain usable, no PPTX was fabricated") from exc
-    spec = json.loads(args.spec.read_text(encoding="utf-8"))
+    spec = load_json(args.spec)
     errors, warnings = validate(spec, args.spec.parent, args.spec.parent)
     if errors:
         raise ValueError("invalid deck spec: " + "; ".join(errors))
     if args.template and args.starting_deck:
         raise ValueError("use either --template or --starting-deck, never both")
     source = args.starting_deck or args.template
+    if source and Path(source).resolve() == Path(args.output).resolve():
+        raise ValueError("output must not overwrite the template/starting deck")
     prs = Presentation(str(source)) if source else Presentation()
     adaptation = bool(args.starting_deck)
     layout_records = []
@@ -128,51 +277,100 @@ def build(args):
             layout = select_layout(prs, slide_spec["layout"])
             work.append((slide_spec, prs.slides.add_slide(layout)))
     for slide_spec, slide in work:
+        remove_managed(slide)
         title = slide.shapes.title
+        title_mode = "layout_placeholder"
         if title is None:
             title = slide.shapes.add_textbox(Inches(0.55), Inches(0.3), prs.slide_width - Inches(1.1), Inches(0.8))
-        title.text_frame.text = slide_spec["title"]
-        title.text_frame.word_wrap = True
+            title.name = f'Evidence Title {slide_spec["id"]}'
+            title_mode = "textbox_no_layout_title"
+        title_size = set_title(title, slide_spec, Pt)
         shape = body_shape(slide)
+        body_mode = "layout_placeholder"
         if shape is None:
             shape = slide.shapes.add_textbox(Inches(0.65), Inches(1.5), Inches(5.8), Inches(4.4))
+            body_mode = "textbox_no_layout_body"
+        shape.name = f'Evidence Body {slide_spec["id"]}'
         if "body_box" in slide_spec:
             box = slide_spec["body_box"]
-            shape.left, shape.top = Inches(box["x"]), Inches(box["y"])
-            shape.width, shape.height = Inches(box["width"]), Inches(box["height"])
-        set_text(shape, slide_spec, Inches, Pt)
+            body_box = (box["x"], box["y"], box["width"], box["height"])
+        else:
+            body_box = rect(shape.left, shape.top, shape.width, shape.height)
+        caption_boxes = {figure["id"]: caption_box_for(figure) for figure in slide_spec.get("figures", [])}
+        figure_obstacles = []
+        for figure in slide_spec.get("figures", []):
+            caption_box = caption_boxes[figure["id"]]
+            bottom = max(figure["y"] + figure["height"], caption_box[1] + caption_box[3])
+            figure_obstacles.append((figure["x"], figure["y"], figure["width"], bottom - figure["y"]))
+        body_box = route_body(body_box, figure_obstacles)
+        _inside_canvas(body_box, prs, f'body for {slide_spec["id"]}')
+        apply_box(shape, body_box, Inches)
+        body_sizes = set_text(shape, slide_spec, Pt)
+        figure_records = []
         for figure in slide_spec.get("figures", []):
             asset = resolve_asset(args.spec.parent, figure["asset_path"])
             if not asset.is_file():
                 raise FileNotFoundError(f"source figure missing: {asset}")
-            picture = slide.shapes.add_picture(str(asset), Inches(figure["x"]), Inches(figure["y"]), Inches(figure["width"]), Inches(figure["height"]))
-            picture.name = f'Evidence {figure["id"]}: {figure["label"]}'
+            requested = (figure["x"], figure["y"], figure["width"], figure["height"])
+            _inside_canvas(requested, prs, f'figure {figure["id"]}')
+            caption_box = caption_boxes[figure["id"]]
+            region = (requested[0], requested[1], requested[2], max(requested[3], caption_box[1] + caption_box[3] - requested[1]))
+            collisions = [name for name, other in protected_shapes(slide, (title, shape)) if overlaps(region, other)]
+            if collisions:
+                raise ValueError(f'figure {figure["id"]} overlaps slide objects {collisions}; adjust figure/body geometry')
+            try:
+                pixel_w, pixel_h = Image.from_file(str(asset)).size
+            except Exception as exc:
+                raise ValueError(f"figure {figure['id']} is not a readable image: {asset}: {exc}") from exc
+            if pixel_w <= 0 or pixel_h <= 0:
+                raise ValueError(f"figure {figure['id']} has invalid image dimensions")
+            scale = min(figure["width"] / pixel_w, figure["height"] / pixel_h)
+            actual_w, actual_h = pixel_w * scale, pixel_h * scale
+            actual_x = figure["x"] + (figure["width"] - actual_w) / 2
+            actual_y = figure["y"] + (figure["height"] - actual_h) / 2
+            picture = slide.shapes.add_picture(str(asset), Inches(actual_x), Inches(actual_y), Inches(actual_w), Inches(actual_h))
+            picture.name = f'Evidence Figure {figure["id"]}: {figure["label"]}'
+            picture._element.nvPicPr.cNvPr.set("descr", f'{figure["label"]}: {figure["caption"]} | {figure["attribution"]}')
             crop = figure.get("crop", {})
-            if isinstance(crop, dict):
-                for side in ("left", "right", "top", "bottom"):
-                    if side in crop:
-                        value = crop[side]
-                        if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value < 1:
-                            raise ValueError(f"figure {figure['id']} crop {side} must be in [0,1)")
-                        setattr(picture, "crop_" + side, value)
-            caption = slide.shapes.add_textbox(Inches(figure["x"]), Inches(figure["y"] + figure["height"] + 0.03), Inches(figure["width"]), Inches(0.42))
+            for side in ("left", "right", "top", "bottom"):
+                if side in crop:
+                    setattr(picture, "crop_" + side, crop[side])
+            caption_box = caption_boxes[figure["id"]]
+            _inside_canvas(caption_box, prs, f'caption for {figure["id"]}')
+            caption = slide.shapes.add_textbox(*(Inches(value) for value in caption_box))
             caption.name = f'Caption {figure["id"]}'
-            caption.text_frame.text = f'{figure["label"]}: {figure["caption"]} | {figure["attribution"]}'
-            for paragraph in caption.text_frame.paragraphs:
-                paragraph.font.size = Pt(8)
+            caption_text = f'{figure["label"]}: {figure["caption"]} | {figure["attribution"]}'
+            caption_size = set_single_text(caption, caption_text, 9, 8, Pt)
+            figure_records.append({"id": figure["id"], "requested_box": requested,
+                                   "picture_box": (actual_x, actual_y, actual_w, actual_h),
+                                   "caption_box": caption_box, "caption_font_pt": caption_size,
+                                   "aspect_ratio_preserved_before_crop": True})
         citation_text = " | ".join(c["text"] for c in slide_spec["citations"])
-        box = slide.shapes.add_textbox(Inches(0.55), prs.slide_height - Inches(0.55), prs.slide_width - Inches(1.1), Inches(0.35))
-        box.name = f'Citations {slide_spec["id"]}'
-        box.text_frame.text = citation_text
-        for paragraph in box.text_frame.paragraphs:
-            paragraph.font.size = Pt(9)
+        if "citation_box" in slide_spec:
+            box = slide_spec["citation_box"]
+            citation_box = (box["x"], box["y"], box["width"], box["height"])
+        else:
+            citation_box = (0.55, prs.slide_height / EMU_PER_INCH - 0.55,
+                            prs.slide_width / EMU_PER_INCH - 1.1, 0.35)
+        _inside_canvas(citation_box, prs, f'citations for {slide_spec["id"]}')
+        collisions = [name for name, other in protected_shapes(slide, (title, shape)) if overlaps(citation_box, other)]
+        if collisions:
+            raise ValueError(f"citation box for {slide_spec['id']} overlaps existing/new objects {collisions}; set citation_box")
+        citation = slide.shapes.add_textbox(*(Inches(value) for value in citation_box))
+        citation.name = f'Citations {slide_spec["id"]}'
+        citation_size = set_single_text(citation, citation_text, 9, 9, Pt)
         notes_mode = set_notes(slide, slide_spec["notes"]["text"])
         layout_records.append({"slide": slide_spec["number"], "id": slide_spec["id"],
                                "source_slide": slide_spec.get("source_slide"),
-                               "layout": slide.slide_layout.name, "notes_mode": notes_mode})
+                               "layout": slide.slide_layout.name, "notes_mode": notes_mode,
+                               "title_mode": title_mode, "body_mode": body_mode,
+                               "title_font_pt": title_size, "body_fonts_pt": body_sizes,
+                               "body_box": body_box, "citation_box": citation_box,
+                               "citation_font_pt": citation_size, "figures": figure_records})
     args.output.parent.mkdir(parents=True, exist_ok=True)
     prs.save(str(args.output))
     evidence = args.evidence or args.output.with_suffix(".evidence.csv")
+    evidence.parent.mkdir(parents=True, exist_ok=True)
     with evidence.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.writer(handle)
         writer.writerow(["slide_number", "slide_id", "element_type", "element_id", "text_or_asset", "source_refs", "paper_locator", "transformation"])
@@ -182,10 +380,11 @@ def build(args):
               "source_mode": "starting_deck" if adaptation else "template" if args.template else "default",
               "source_sha256": sha256(source) if source else None,
               "output_sha256": sha256(args.output), "slides": layout_records, "warnings": warnings,
-              "rendered": False, "scientific_correctness": "not_certified_by_builder"}
+              "rendered": False, "scientific_correctness": "not_certified_by_builder",
+              "visual_quality": "requires_actual_renderer_and_inspection"}
     if args.build_report:
         args.build_report.parent.mkdir(parents=True, exist_ok=True)
-        args.build_report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        args.build_report.write_text(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     return report
 
 
@@ -204,7 +403,7 @@ def main(argv=None):
     except (OSError, UnicodeError, json.JSONDecodeError, ValueError, RuntimeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    print(json.dumps(report, ensure_ascii=False, indent=2))
+    print(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False))
     return 0
 
 

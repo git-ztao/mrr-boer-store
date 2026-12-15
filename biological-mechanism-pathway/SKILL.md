@@ -34,8 +34,8 @@ Use [references/method.md](references/method.md) and scripts via paths relative 
 3. **Create an edge ledger before layout.** For each interaction record source entity, target entity, relation, direction, compartment, evidence locator/strength, and uncertainty. Distinguish activation, inhibition, binding, phosphorylation, ubiquitination/other modification, recruitment, and transport. Binding is not automatically directional. An unknown relation or direction remains explicitly unknown.
 4. **Constrain topology and compartments.** Preserve upstream/downstream order, branches, feedback loops, receptor/membrane placement, extracellular/cytoplasmic/nuclear location, and transport across boundaries. A clean layout never justifies moving an entity to another compartment or reversing an edge.
 5. **Audit visual encodings.** Map color, size, line width, shape, and grouping to supplied expression, significance, confidence, time, or entity categories only. Legend, figure, and source data must contain the same categories and values. Use redundant line/endpoint cues, not color alone, for regulation.
-6. **Edit or build deterministically.** Preserve unrelated IDs, geometry, labels, groups, and style in source-preserving edits; log before/after values. For a new diagram, derive a JSON spec and run `scripts/build_pathway.py`. The builder emits stable IDs, editable text/shapes, explicit edge semantics, compartment constraints, evidence attributes, and a relation legend. Inspect warnings and adjust source/specification rather than patching previews.
-7. **Render and inspect.** Export the exact current SVG to PDF/PNG with requested dimensions, DPI, fonts, line widths, and color settings. Check arrow/bar endpoints, direction, crossings, compartment membership, glyph rendering, legends, labels, and crowding in both previews. Correct the editable source and rerender.
+6. **Edit or build deterministically.** Preserve unrelated IDs, geometry, labels, groups, style, and source bytes in source-preserving edits; log before/after values. Use `scripts/edit_svg.py` for sparse leaf-text/attribute edits to existing SVG without overwriting the original; rebuild builder-generated art from its changed spec. For a new diagram, derive a JSON spec and run `scripts/build_pathway.py --strict`. Choose ports/`via` for important interactions, mark cross-compartment transport explicitly, and resolve every warning rather than patching previews. The builder emits stable IDs, fitted editable text, obstacle-aware orthogonal routes, explicit edge semantics, compartment constraints, evidence attributes, and a matching relation/uncertainty legend.
+7. **Render and inspect.** Export the exact current SVG to PDF/PNG with requested dimensions, DPI, fonts, line widths, and color settings; add every case-requested target format. Check arrow/bar endpoints, direction, crossings, compartment membership, glyph rendering, legends, labels, and crowding in both previews. Correct the editable source/spec and rerender. Record each export's `path`, `renderer`, `version`, `command`, current `source_sha256`, and output `sha256`; stale-source or stale-output records fail validation.
 
 ## Output set
 
@@ -66,18 +66,27 @@ python "$SKILL_ROOT/scripts/validate_pathway.py" \
   --provenance /app/output/provenance.json --report /app/output/validation.json
 ```
 
-Run `python -m unittest discover -s tests -v` from the installed skill root for synthetic arrow/bar, compartment, and invalid-direction regression tests. Then independently compare every node/edge/compartment with primary evidence, inspect both previews, and confirm a label can be edited without altering unrelated topology. Automated geometry/export checks do not prove biological correctness.
+Run `python -m unittest discover -s tests -v` from the installed skill root for synthetic builder/edit/validator success and failure tests. Then independently compare every node/edge/compartment with primary evidence, inspect both previews, and confirm a label can be edited without altering unrelated topology. Automated geometry/export checks do not prove biological correctness.
 
 ## Minimal invocation — illustrative only, not a formal result
 
 ```bash
 SKILL_ROOT=/skills/weekly-skill
 python "$SKILL_ROOT/scripts/build_pathway.py" \
-  --spec /app/work/pathway-spec.json --output /app/output/pathway.svg
+  --spec /app/work/pathway-spec.json --output /app/output/pathway.svg --strict
+# Keep the exact final rebuild input as /app/output/pathway-spec.json.
 ```
 
-The specification must be extracted from the current case sources. This is only an interface example, not a prepared answer or official test output.
+For an existing-SVG edit, illustrative operation input is `[{"id":"label-1","text":"source-supported replacement","reason":"requested correction","source_ids":["paper-1"],"actor":"agent"}]`; illustrative outputs are edited SVG plus hash/change report:
+
+```bash
+python "$SKILL_ROOT/scripts/edit_svg.py" \
+  --source /app/work/original.svg --operations /app/work/edits.json \
+  --output /app/output/pathway.svg --report /app/output/edit-report.json
+```
+
+The specification and edits must be extracted from the current case sources. These are only interface examples, not prepared answers or official test outputs. Sparse editing rejects duplicate/missing IDs, stable-ID replacement, and implicit edits to text containing child markup; edit a leaf `<text>` or rebuild from spec.
 
 ## Limitations
 
-The builder supports common compartment, node, directed/undirected interaction, linear/polyline, and legend primitives. It does not infer mechanisms, resolve biological nomenclature, calculate statistics, perform automatic semantic verification, or guarantee journal compliance. Complex membrane geometry, crowded feedback, advanced routing, and specialized glyphs may require manual editable-SVG work. Visual and primary-source review remain essential.
+The builder supports common compartment, node, directed/undirected interaction, orthogonal/polyline, and legend primitives. It does not infer mechanisms, resolve biological nomenclature, calculate statistics, perform automatic semantic verification, or guarantee journal compliance. Text fit is a deterministic estimate, not actual renderer font metrics. Routing avoids rectangular node obstacles but does not guarantee crossing-free feedback or publication-quality membrane geometry; crowded feedback and specialized glyphs may require manual editable-spec/SVG work. PNG/PDF structural checks do not establish visual quality, DPI/color compliance, or font embedding. Visual and primary-source review remain essential.

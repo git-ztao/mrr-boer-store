@@ -35,13 +35,13 @@ Required per item:
 - `source_refs`: nonempty evidence;
 - optional `kind`, `alias_of`, `quantity`, `description`;
 - `parameters`: list of objects with `name` and `value`; optional `unit`, `qualifier`, `source_refs`;
-- layout: numeric `x`, `y`, `width`, `height`. The builder uses defaults only when omitted; set these deliberately for final work.
+- layout: finite numeric `x`, `y`, `width`, `height`. Complete explicit rectangles must be positive, nonoverlapping, and inside the canvas. If geometry is omitted, the builder uses deterministic free-cell placement; set it deliberately for final work.
 
 A parameter's evidence may be on the parameter or inherited from its component, but precise parameter locators are preferred. Preserve numeric spelling and unit separately; no unit conversion is performed.
 
 ## Ports
 
-Each port has unique `id`, existing `component_id`, `label`, optional `role` (`inlet`, `outlet`, `interface`, `unknown`), `source_refs`, and optional numeric `x`, `y`. Port coordinates are absolute SVG coordinates for the builder. A port with `role: unknown` needs an uncertainty entry.
+Each port has unique `id`, existing `component_id`, `label`, optional `role` (`inlet`, `outlet`, `interface`, `unknown`), `source_refs`, and optional finite numeric `x`, `y`. Port coordinates are absolute SVG coordinates for the builder; omitted inlet/outlet ports use the appropriate node edge. A port with `role: unknown` needs an uncertainty entry whose `affected_ids` contains that port ID.
 
 ## Connections
 
@@ -50,7 +50,7 @@ Required fields:
 - `id`, `from`, `to`, `medium`, `source_refs`;
 - `from` and `to` are objects `{ "component_id": "...", "port_id": "optional..." }`;
 - `medium` is `material`, `energy`, or `information`;
-- optional `label`, `direction` (`forward` default or `bidirectional`), `status` (`confirmed`, `inferred`, `uncertain`), `order`, `parameters`.
+- optional `label`, `direction` (`forward` default or `bidirectional`), `status` (`confirmed`, `inferred`, `uncertain`), `order`, `parameters`, and `waypoints` (a list of finite absolute `{x,y}` corridor points). Without waypoints the builder deterministically routes around unrelated nodes; explicit routes are still visually reviewed.
 
 Self-loops require `recycle: true` and evidence. `inferred` requires `rationale`; `uncertain` requires an `uncertainty_id` present in the top-level uncertainty records. The builder uses dashed lines for non-confirmed relations and labels their status, preventing inference from masquerading as fact.
 
@@ -79,4 +79,4 @@ Uncertainty records have `id`, `kind`, `description`, optional `affected_ids`, `
 - Compare the set of source-required operations with model steps, including terminations and loops.
 - Confirm a roadmap dependency was not accidentally drawn as material flow.
 - Ensure unresolved scientific content is disclosed and not visually styled as confirmed.
-- Treat the generic builder's text wrapping and routing as starting points. Manual SVG/native edits must retain model IDs and trigger another validation/render cycle.
+- Treat the generic builder's fitted text and obstacle routing as deterministic starting points. It raises an error when content cannot fit at readable sizes or no route is available; enlarge/reposition nodes or supply source-consistent waypoints rather than accepting clipping. Manual SVG/native edits must retain model IDs and trigger another validation/render cycle.

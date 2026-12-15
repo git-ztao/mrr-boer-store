@@ -45,7 +45,7 @@ Rehearse from the notes and rendered slides. If notes merely repeat the slide, r
 
 ## 6. Master/layout and editable construction
 
-For new decks, select a real layout by name or index for every slide. Populate placeholders where available and preserve theme fonts/colors, footer, and slide dimensions. Avoid manual per-slide styling that overrides the template without reason. Keep text in native text frames, pictures as separate movable assets, and notes in native notes placeholders.
+For new decks, select a real layout by an unambiguous name or index for every slide. Populate placeholders where available and preserve theme fonts/colors, footer, and slide dimensions. Avoid manual per-slide styling that overrides the template without reason. Keep text in native text frames, pictures as separate movable assets, and notes in native notes placeholders. Use explicit `body_box`/`citation_box` when the automatic body-column routing or default footer band is unsuitable. The builder disables autofit, uses conservative Unicode-aware wrapping and explicit readable sizes, preserves image aspect ratio before declared crops, sizes complete captions, adds alternative text, and rejects collisions/out-of-slide geometry rather than covering template objects.
 
 For adaptation, map every output slide to its `source_slide`. Reuse existing slides and layouts, change only requested objects, and preserve unaffected text, pictures, groups, notes, and master relationships. Do not silently delete/reorder slides or rebuild from screenshots. Log before/after content and source object identity. `build_deck.py` intentionally refuses ambiguous duplicate source-slide mapping or mismatched slide counts.
 
@@ -53,7 +53,7 @@ Complex figures, tables, and equations may require native Office editing. Generi
 
 ## 7. Render, audit, rehearse
 
-Audit the actual PPTX package for slide order, editable text, notes, layout/master relationships, and source-asset inclusion. Then export to PDF and render PNG previews. Compare all slides at presentation size: overflow, unexpected autofit, small text, font/glyph substitution, bullet changes, object overlap, crop, figure readability, citations, footers, and master fidelity. File-open success alone is insufficient.
+Audit the actual PPTX package for slide order, editable text, notes, named/indexed layout relationships, source-asset inclusion, managed-shape overlap/bounds, explicit minimum font sizes, and estimated text overflow. Then export to PDF and render PNG previews. Compare all slides at presentation size: unexpected renderer-specific wrapping, font/glyph substitution, bullet changes, crop, figure readability, citations, footers, and master fidelity. The package audit is conservative and does not measure actual font glyphs; file-open or audit success alone is insufficient.
 
 Perform three reviews:
 

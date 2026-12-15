@@ -62,6 +62,7 @@ For every meaningful fill, size, stroke width, shape, and grouping record attrib
 {
   "width":1200, "height":750, "title":"source-supported title",
   "font_family":"Arial, Helvetica, sans-serif", "font_size":17,
+  "min_font_size":9, "text_fit":"shrink|error", "routing":"orthogonal|straight",
   "metadata":{"case_id":"runtime ID", "source_ids":["paper-1"]},
   "compartments":[{"id":"cytosol", "label":"Cytoplasm", "kind":"cytoplasm",
                    "x":40,"y":180,"width":1120,"height":430,
@@ -70,14 +71,18 @@ For every meaningful fill, size, stroke width, shape, and grouping record attrib
             "compartment":"membrane-id", "location":"inside|membrane",
             "x":100,"y":120,"width":150,"height":60,
             "shape":"auto|rounded|rect|ellipse|diamond|hexagon",
+            "min_font_size":9,"text_fit":"shrink|error",
             "fill":"#ffffff","stroke":"#222222","evidence":["paper-1:fig 3"],
             "external_id":"optional supported ID", "aliases":["supported alias"]}],
   "edges":[{"id":"edge-1","source":"receptor","target":"effector",
             "relation":"activation|inhibition|binding|phosphorylation|ubiquitination|modification|recruitment|transport|unknown",
             "direction":"source_to_target|undirected|unknown",
             "label":"relation or source-supported label", "uncertain":false,
+            "source_port":"auto|north|south|east|west",
+            "target_port":"auto|north|south|east|west",
+            "crosses_compartment":false,
             "evidence_strength":"optional source-supplied wording",
-            "evidence":["paper-1:fig 3"], "points":[[x1,y1],[x2,y2]]}],
+            "evidence":["paper-1:fig 3"], "via":[[bend_x,bend_y]]}],
   "encodings":[{"attribute":"fill|size|stroke_width|shape|group",
                  "label":"exact legend/scale meaning", "color":"#4878a8",
                  "source_ids":["paper-1"], "locator":"table/panel/field"}],
@@ -89,11 +94,17 @@ Compartment `kind` is `extracellular`, `membrane`, `cytoplasm`, `nucleus`, or `o
 
 Default direction is `source_to_target` for directed relations, `undirected` for binding, and `unknown` for unknown relation. Activation/inhibition/modification/recruitment/transport must be directed. Binding must remain undirected in this builder; represent a distinct directional regulation as its actual supported relation instead. Unknown relation may have unknown or explicit direction and must be visibly labeled. Modification/transport labels are retained as editable text.
 
-The builder rejects duplicate IDs, missing endpoints/compartments, invalid semantics, missing evidence, unsupported geometry, and location violations. It generates relation legend entries only for relations actually used plus explicit encoding entries. SVG groups include `data-entity-type`, `data-compartment`, `data-relation`, `data-direction`, `data-evidence`, and geometry attributes. Text remains editable and metadata is embedded as JSON.
+The builder rejects duplicate IDs, missing endpoints/compartments, invalid semantics, missing evidence, unsupported geometry/ports, degenerate routes, and location violations. Automatic orthogonal routing uses actual rounded/rect/ellipse/diamond/hexagon boundaries, avoids inflated rectangular node obstacles, and tries deterministic alternative port pairs when both ports are automatic. Named `source_port`/`target_port` plus `via` constrain important routes. `via` creates orthogonal intermediate waypoints. A full manual `points` polyline is an alternative to `via`, must have non-zero segments, and must start/end on actual node boundaries rather than hidden centers. `routing=straight` supports intentional direct lines.
+
+Node/compartment labels use deterministic word/CJK wrapping and shrink no lower than `min_font_size`; `text_fit=error` forbids shrinking. Impossible fit fails. Shrinkage, node/edge crossings, overlong labels, and annotation overlap produce warnings. `--strict` keeps the SVG but returns failure if any warning remains. Legend and footnote rows are wrapped and bottom-reserved; the relation legend includes uncertainty and exactly the relation/direction/uncertainty combinations used. Text fit is estimated, so inspect actual rendered fonts and glyphs.
+
+For transport known to cross a compartment boundary, set `crosses_compartment=true`; this is valid only for `transport` and requires different source/target node compartments. It does not infer biological transport from geometry. SVG groups include `data-entity-type`, `data-compartment`, `data-relation`, `data-direction`, uncertainty/cross-compartment flags, `data-evidence`, route points, and geometry attributes. Text remains editable and metadata is embedded as JSON.
 
 ## 4. Source-preserving editing
 
-Hash the original and copy it to work. Inventory object IDs, text, edges, and groups. Record each change with `object_id`, `field`, `before`, `after`, `reason`, `source_ids`, and actor. A requested label/style edit must not silently change relation, direction, compartment, or data encoding. Preserve unrelated objects and verify with before/after inventories.
+Hash the original and copy it to work. Inventory object IDs, text, edges, and groups. Record each change with `object_id`, `field`, `before`, `after`, `reason`, `source_ids`, and actor (`human` only for an observed human action). A requested label/style edit must not silently change relation, direction, compartment, or data encoding. Preserve unrelated objects and verify with before/after inventories.
+
+Use `scripts/edit_svg.py --source original.svg --operations edits.json --output edited.svg --report edit-report.json` for sparse source-span edits. Operations contain either `{"id":"...","text":"..."}` or `{"id":"...","attribute":"stroke","value":"..."}`, with optional `reason`, `source_ids`, and `actor`; attribute removal is `"remove":true`. The tool preserves unrelated UTF-8 bytes, escapes XML, writes atomically, records source/output SHA-256 and before/after changes, and rejects source=output, duplicate/missing IDs, stable-ID replacement, overlapping edits, and implicit edits to text with child markup. Use a leaf `<text>` target or rebuild builder output from spec. Geometry/style changes still require biological topology and routing review.
 
 Do not turn labels into paths or replace the diagram with a raster screenshot. If only PDF/PNG exists, label the editable output as a reconstruction and list unresolved fonts/layers/topology. Re-render all exports after every edit and update hashes.
 
@@ -102,11 +113,11 @@ Do not turn labels into paths or replace the diagram with a raster screenshot. I
 Use `provenance.json` with `sources`, `elements`, `changes`, and `exports`:
 
 - `sources`: actual path, ID, SHA-256, version/parser observations;
-- `elements`: every biological entity, edge, compartment claim, numeric label, and meaningful encoding with `svg_id`, `source_ids`, `locator`, and interpretation/status;
+- `elements`: every spec compartment/node/edge and every biological entity, edge, compartment claim, numeric label, and meaningful encoding with `svg_id`, `source_ids`, `locator`, and interpretation/status;
 - `changes`: initial creation plus every scientific/style/export change, including before/after values;
-- `exports`: actual renderer command/version, source and output hashes, dimensions/DPI/color/font checks and failures.
+- `exports`: for every PDF/PNG, actual `path`, `renderer`, `version`, `command`, current-SVG `source_sha256`, output `sha256`, dimensions/DPI/color/font checks and failures.
 
-The validator checks that references and SVG IDs exist. It does not verify that a cited paper really supports a claimed interaction; that requires source review.
+The validator checks required-object coverage, references and SVG IDs, semantic/rendered route agreement, uncertainty legends, PNG chunk boundaries/CRC/IEND, PDF final startxref/EOF structure, and current export hashes. It rejects `complete` when any check fails. It does not establish visual quality, font embedding, DPI/color compliance, or that a cited paper supports a claimed interaction; those require renderer/tool and primary-source review.
 
 ## 6. Rendering and export
 

@@ -24,9 +24,9 @@ Check PDF page count against slide count and PNG dimensions/nonzero content. Ins
 
 ## Validators and their limits
 
-- `validate_deck.py`: checks fixed count/order, atomic source mapping, figure kind/locator, notes/citations, references, and basic timing.
-- `audit_pptx.py`: opens the PPTX ZIP, follows presentation relationships for slide order, checks expected native text/notes, masters/layouts, slide size, and matching source image bytes when assets are available.
-- `check_result.py`: checks common output-contract shapes, exact case ID, status/provenance, and nonempty PPTX/PDF/PNG signatures.
+- `validate_deck.py`: checks fixed count/order, atomic source mapping, figure kind/locator/crop totals, placement boxes, notes/citations, references, changes, and timing using strict JSON.
+- `audit_pptx.py`: opens the PPTX ZIP, follows presentation relationships for slide order, checks expected native text/notes, named and indexed masters/layouts, slide size, matching source image bytes, managed-object bounds/overlap, explicit minimum font sizes, and conservative text-height overflow.
+- `check_result.py`: rejects duplicate/non-finite JSON and checks common output-contract shapes, declared field types, exact case ID, status/provenance, and nonempty PPTX/PDF/PNG signatures.
 
 All explicitly report that scientific/presentation quality is not certified. Source-bound native/LLM review remains required. No literal quote or export pass substitutes for that judgment.
 

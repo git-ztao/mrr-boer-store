@@ -37,7 +37,7 @@ Record font discovery/substitution and embedding checks using available PDF/font
 
 ## Validation and result status
 
-`validate_model.py` returns nonzero for structural errors. `check_result.py` verifies common output-contract shapes, exact case ID, required status/provenance records, and artifact presence/signatures. Both are supporting checks, not a scientific judge. Scientific judgments remain source-bound native/LLM review, as required by the organizer; export or literal-quote checks cannot certify them.
+`validate_model.py` returns nonzero for structural, evidence-reference, dependency, and explicit-geometry errors. `build_svg.py` emits deterministic fitted text and obstacle-routed paths and refuses unreadable overflow. `check_result.py` rejects duplicate/non-finite JSON, verifies common output-contract shapes and declared field types, exact case ID, required status/provenance records, and artifact presence/signatures. These are supporting checks, not a scientific or visual judge. Scientific judgments remain source-bound native/LLM review, as required by the organizer; export or literal-quote checks cannot certify them.
 
 On failure, retain logs and the latest usable editable artifact. Distinguish:
 

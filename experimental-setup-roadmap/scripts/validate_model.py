@@ -1,25 +1,37 @@
 #!/usr/bin/env python3
-"""Structural validator for source-bound apparatus/roadmap IR (stdlib only)."""
+"""Structural, evidence-reference and geometry validator for diagram IR."""
 from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import sys
 from pathlib import Path
 
 MEDIA = {"material", "energy", "information"}
 STATUSES = {"confirmed", "inferred", "uncertain"}
+PORT_ROLES = {"inlet", "outlet", "interface", "unknown"}
+CHANGE_KINDS = {"scientific", "layout", "export", "repair"}
 
 
 def _is_int(value):
     return isinstance(value, int) and not isinstance(value, bool)
 
 
+def _is_number(value):
+    return (isinstance(value, (int, float)) and not isinstance(value, bool)
+            and math.isfinite(value))
+
+
+def _list(value):
+    return value if isinstance(value, list) else []
+
+
 def _cycle_errors(items, label):
     errors = []
     ids = {x.get("id") for x in items if isinstance(x, dict) and isinstance(x.get("id"), str)}
-    graph = {x.get("id"): [d for d in x.get("depends_on", []) if d in ids]
+    graph = {x.get("id"): [d for d in _list(x.get("depends_on", [])) if d in ids]
              for x in items if isinstance(x, dict) and x.get("id") in ids}
     state = {}
 
@@ -37,6 +49,27 @@ def _cycle_errors(items, label):
     for node in sorted(graph):
         visit(node, [])
     return errors
+
+
+def _overlap(a, b):
+    return (a[0] < b[0] + b[2] and a[0] + a[2] > b[0]
+            and a[1] < b[1] + b[3] and a[1] + a[3] > b[1])
+
+
+def _load_strict(path):
+    def no_constant(value):
+        raise ValueError(f"non-finite JSON number {value!r} is not allowed")
+
+    def no_duplicates(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError(f"duplicate JSON key {key!r}")
+            result[key] = value
+        return result
+
+    return json.loads(Path(path).read_text(encoding="utf-8"), parse_constant=no_constant,
+                      object_pairs_hook=no_duplicates)
 
 
 def validate(model):
@@ -94,6 +127,14 @@ def validate(model):
         uncertainty_ids.add(uid)
         if not str(item.get("description", "")).strip():
             errors.append(f"uncertainties[{i}].description: required")
+        if not str(item.get("kind", "")).strip():
+            errors.append(f"uncertainties[{i}].kind: required")
+        if not str(item.get("impact", "")).strip():
+            warnings.append(f"uncertainties[{i}].impact: explain the effect on the drawing")
+        if "source_refs" in item:
+            for ref in _list(item.get("source_refs")):
+                if ref not in valid_refs:
+                    errors.append(f"uncertainties[{i}].source_refs: unknown reference {ref!r}")
 
     def check_refs(item, path, required=True):
         refs = item.get("source_refs", []) if isinstance(item, dict) else []
@@ -146,6 +187,9 @@ def validate(model):
         path = f"components[{i}]"
         if not str(component.get("label", "")).strip():
             errors.append(f"{path}.label: required")
+        alias = component.get("alias_of")
+        if alias is not None and (alias not in component_ids or alias == component.get("id")):
+            errors.append(f"{path}.alias_of: unknown or self component {alias!r}")
         params = component.get("parameters", [])
         if not isinstance(params, list):
             errors.append(f"{path}.parameters: expected list")
@@ -165,10 +209,19 @@ def validate(model):
     for i, port in enumerate(collections["ports"]):
         if not isinstance(port, dict):
             continue
+        path = f"ports[{i}]"
         if port.get("component_id") not in component_ids:
-            errors.append(f"ports[{i}].component_id: unknown component {port.get('component_id')!r}")
-        if port.get("role") == "unknown":
-            warnings.append(f"ports[{i}]: unknown role must be disclosed in uncertainties")
+            errors.append(f"{path}.component_id: unknown component {port.get('component_id')!r}")
+        role = port.get("role", "interface")
+        if role not in PORT_ROLES:
+            errors.append(f"{path}.role: expected one of {sorted(PORT_ROLES)}")
+        if not str(port.get("label", "")).strip():
+            errors.append(f"{path}.label: required")
+        if role == "unknown":
+            linked = any(port.get("id") in _list(u.get("affected_ids", [])) for u in uncertainties if isinstance(u, dict))
+            if not linked:
+                errors.append(f"{path}: unknown role must be linked by uncertainties[].affected_ids")
+            warnings.append(f"{path}: unknown role is disclosed; resolve before treating the connection as confirmed")
 
     for i, edge in enumerate(collections["connections"]):
         if not isinstance(edge, dict):
@@ -200,6 +253,13 @@ def validate(model):
             errors.append(f"{path}.uncertainty_id: must reference an uncertainty")
         if edge.get("from") == edge.get("to") and not edge.get("recycle"):
             errors.append(f"{path}: self-loop requires recycle: true")
+        waypoints = edge.get("waypoints", [])
+        if not isinstance(waypoints, list):
+            errors.append(f"{path}.waypoints: expected list")
+        else:
+            for j, point in enumerate(waypoints):
+                if not isinstance(point, dict) or not all(_is_number(point.get(k)) for k in ("x", "y")):
+                    errors.append(f"{path}.waypoints[{j}]: finite x/y required")
 
     orders = []
     for i, step in enumerate(collections["steps"]):
@@ -212,15 +272,18 @@ def validate(model):
             orders.append(step["order"])
         if not str(step.get("label", "")).strip():
             errors.append(f"{path}.label: required")
-        for dep in step.get("depends_on", []):
+        for field in ("depends_on", "component_ids", "input_refs", "output_refs", "parameter_refs", "control_refs"):
+            if field in step and not isinstance(step[field], list):
+                errors.append(f"{path}.{field}: expected list")
+        for dep in _list(step.get("depends_on", [])):
             if dep not in step_ids:
                 errors.append(f"{path}.depends_on: unknown step {dep!r}")
             if dep == step.get("id"):
                 errors.append(f"{path}.depends_on: self-dependency")
-        for cid in step.get("component_ids", []):
+        for cid in _list(step.get("component_ids", [])):
             if cid not in component_ids:
                 errors.append(f"{path}.component_ids: unknown component {cid!r}")
-        for cid in step.get("control_refs", []):
+        for cid in _list(step.get("control_refs", [])):
             if cid not in control_ids:
                 errors.append(f"{path}.control_refs: unknown control {cid!r}")
     if len(orders) != len(set(orders)):
@@ -231,10 +294,15 @@ def validate(model):
         if not isinstance(control, dict):
             continue
         path = f"controls[{i}]"
-        if control.get("target_component_id") not in component_ids:
+        target = control.get("target_component_id")
+        if target not in component_ids:
             errors.append(f"{path}.target_component_id: unknown component")
-        if control.get("target_port_id") is not None and control.get("target_port_id") not in port_ids:
-            errors.append(f"{path}.target_port_id: unknown port")
+        target_port = control.get("target_port_id")
+        if target_port is not None:
+            if target_port not in port_ids:
+                errors.append(f"{path}.target_port_id: unknown port")
+            elif port_owners.get(target_port) != target:
+                errors.append(f"{path}.target_port_id: port belongs to another component")
         if not str(control.get("kind", "")).strip() or not str(control.get("label", "")).strip():
             errors.append(f"{path}: kind and label required")
 
@@ -249,13 +317,17 @@ def validate(model):
             stage_orders.append(stage["order"])
         if not str(stage.get("objective", "")).strip():
             errors.append(f"{path}.objective: required")
-        for dep in stage.get("depends_on", []):
+        if "depends_on" in stage and not isinstance(stage["depends_on"], list):
+            errors.append(f"{path}.depends_on: expected list")
+        for dep in _list(stage.get("depends_on", [])):
             if dep not in stage_ids:
                 errors.append(f"{path}.depends_on: unknown stage {dep!r}")
             if dep == stage.get("id"):
                 errors.append(f"{path}.depends_on: self-dependency")
         for field in ("method_refs", "input_refs", "output_refs"):
-            for ref in stage.get(field, []):
+            if field in stage and not isinstance(stage[field], list):
+                errors.append(f"{path}.{field}: expected list")
+            for ref in _list(stage.get(field, [])):
                 if ref not in global_ids and ref not in valid_refs:
                     errors.append(f"{path}.{field}: unknown reference {ref!r}")
     if len(stage_orders) != len(set(stage_orders)):
@@ -265,19 +337,102 @@ def validate(model):
     canvas = model.get("canvas", {})
     if not isinstance(canvas, dict):
         errors.append("canvas: expected object")
-    else:
-        for key in ("width", "height"):
-            value = canvas.get(key, 1200 if key == "width" else 700)
-            if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
-                errors.append(f"canvas.{key}: positive number required")
+        canvas = {}
+    width = canvas.get("width", 1200)
+    height = canvas.get("height", 700)
+    for key, value in (("width", width), ("height", height)):
+        if not _is_number(value) or value <= 0:
+            errors.append(f"canvas.{key}: positive finite number required")
+    if _is_number(width) and _is_number(height):
+        rectangles = []
+        for name in ("components", "controls", "stages"):
+            for i, item in enumerate(collections[name]):
+                if not isinstance(item, dict):
+                    continue
+                path = f"{name}[{i}]"
+                if all(k in item for k in ("x", "y", "width", "height")):
+                    if not all(_is_number(item.get(k)) for k in ("x", "y", "width", "height")):
+                        errors.append(f"{path}: finite numeric x/y/width/height required")
+                        continue
+                    x, y, w, h = (float(item[k]) for k in ("x", "y", "width", "height"))
+                    if w <= 0 or h <= 0 or x < 0 or y < 0 or x + w > width or y + h > height:
+                        errors.append(f"{path}: rectangle must be positive and inside canvas")
+                    else:
+                        rectangles.append((path, (x, y, w, h)))
+                for key in ("x", "y", "width", "height"):
+                    if key in item and not _is_number(item[key]):
+                        errors.append(f"{path}.{key}: finite number required")
+        for index, (name_a, rect_a) in enumerate(rectangles):
+            for name_b, rect_b in rectangles[index + 1:]:
+                if _overlap(rect_a, rect_b):
+                    errors.append(f"layout: {name_a} overlaps {name_b}; adjust explicit geometry")
+        for i, port in enumerate(collections["ports"]):
+            if isinstance(port, dict) and ("x" in port or "y" in port):
+                if not all(_is_number(port.get(k)) for k in ("x", "y")):
+                    errors.append(f"ports[{i}]: explicit port position requires finite x and y")
+                elif not (0 <= port["x"] <= width and 0 <= port["y"] <= height):
+                    errors.append(f"ports[{i}]: position outside canvas")
+        for i, edge in enumerate(collections["connections"]):
+            if isinstance(edge, dict):
+                for j, point in enumerate(_list(edge.get("waypoints", []))):
+                    if isinstance(point, dict) and all(_is_number(point.get(k)) for k in ("x", "y")):
+                        if not (0 <= point["x"] <= width and 0 <= point["y"] <= height):
+                            errors.append(f"connections[{i}].waypoints[{j}]: outside canvas")
+
+    for i, uncertainty in enumerate(uncertainties):
+        if isinstance(uncertainty, dict):
+            for affected in _list(uncertainty.get("affected_ids", [])):
+                if affected not in global_ids:
+                    errors.append(f"uncertainties[{i}].affected_ids: unknown scientific ID {affected!r}")
+
     legend = model.get("legend", [])
     if not isinstance(legend, list):
         errors.append("legend: expected list")
         legend = []
-    legend_media = {x.get("medium") for x in legend if isinstance(x, dict)}
+    legend_ids, legend_media, legend_statuses = set(), set(), set()
+    for i, item in enumerate(legend):
+        if not isinstance(item, dict) or not item.get("id") or not str(item.get("label", "")).strip():
+            errors.append(f"legend[{i}]: object with id and label required")
+            continue
+        if item["id"] in legend_ids:
+            errors.append(f"legend[{i}].id: duplicate {item['id']}")
+        legend_ids.add(item["id"])
+        if item.get("medium") is not None:
+            if item["medium"] not in MEDIA:
+                errors.append(f"legend[{i}].medium: invalid {item['medium']!r}")
+            legend_media.add(item["medium"])
+        if item.get("status") is not None:
+            if item["status"] not in STATUSES:
+                errors.append(f"legend[{i}].status: invalid {item['status']!r}")
+            legend_statuses.add(item["status"])
     used_media = {x.get("medium") for x in collections["connections"] if isinstance(x, dict)}
+    if any(stage.get("depends_on") for stage in collections["stages"] if isinstance(stage, dict)):
+        used_media.add("information")
     for medium in sorted(used_media - legend_media):
         warnings.append(f"legend: no entry declares used medium {medium!r}")
+    used_statuses = {x.get("status", "confirmed") for x in collections["connections"] if isinstance(x, dict)}
+    for status in sorted(used_statuses - {"confirmed"} - legend_statuses):
+        warnings.append(f"legend: no entry declares used status {status!r}")
+
+    changes = model.get("changes", [])
+    if not isinstance(changes, list):
+        errors.append("changes: expected list")
+    else:
+        change_ids = set()
+        for i, change in enumerate(changes):
+            path = f"changes[{i}]"
+            if not isinstance(change, dict) or not change.get("id"):
+                errors.append(f"{path}: object with id required")
+                continue
+            if change["id"] in change_ids:
+                errors.append(f"{path}.id: duplicate {change['id']}")
+            change_ids.add(change["id"])
+            if change.get("kind") not in CHANGE_KINDS:
+                errors.append(f"{path}.kind: expected one of {sorted(CHANGE_KINDS)}")
+            if not str(change.get("reason", "")).strip() or "before" not in change or "after" not in change:
+                errors.append(f"{path}: before, after and reason required")
+            if change.get("kind") == "scientific":
+                check_refs(change, path)
     return errors, warnings
 
 
@@ -287,13 +442,13 @@ def main(argv=None):
     parser.add_argument("--report", type=Path, help="also write UTF-8 JSON report")
     args = parser.parse_args(argv)
     try:
-        model = json.loads(args.model.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        model = _load_strict(args.model)
+    except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
         print(json.dumps({"valid": False, "errors": [f"input: {exc}"], "warnings": []}, ensure_ascii=False, indent=2))
         return 2
     errors, warnings = validate(model)
     report = {"valid": not errors, "errors": errors, "warnings": warnings}
-    text = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
+    text = json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(text, encoding="utf-8")
