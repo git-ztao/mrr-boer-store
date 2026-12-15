@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "source_id": "S2",
+  "width_in": 6.0,
+  "height_in": 4.0,
+  "dpi": 300,
+  "title": "SYNTHETIC source-data panel",
+  "panels": [
+    {
+      "id": "result-chart",
+      "chart_type": "bar",
+      "title": "Synthetic category values",
+      "x_field": "group",
+      "y_field": "value_arbitrary_units",
+      "x_label": "Synthetic group",
+      "y_label": "Value",
+      "y_unit": "arbitrary units",
+      "legend": false
+    }
+  ]
+}

@@ -456,7 +456,12 @@ def build(model):
         href = asset.get("data_uri", asset.get("path", ""))
         inline = inline_vector_asset(asset)
         content = inline if inline is not None else f'<image x="{fmt(n(asset["x"], 0))}" y="{fmt(n(asset["y"], 0))}" width="{fmt(n(asset["width"], 1))}" height="{fmt(n(asset["height"], 1))}" href="{esc(href)}" preserveAspectRatio="xMidYMid meet"/>'
-        out.append(f'<g id="{esc(asset["id"])}" data-source-refs="{esc(",".join(asset.get("source_refs", [])))}" data-sha256="{esc(asset.get("sha256", ""))}">{content}</g>')
+        provenance = asset.get("data_mapping") if isinstance(asset.get("data_mapping"), dict) else {}
+        provenance_attrs = ""
+        if provenance:
+            provenance_attrs = (f' data-source-data-sha256="{esc(str(provenance.get("data_sha256", "")))}"'
+                                f' data-chart-mapping="{esc(str(provenance.get("mapping_path", "")))}"')
+        out.append(f'<g id="{esc(asset["id"])}" data-source-refs="{esc(",".join(asset.get("source_refs", [])))}" data-sha256="{esc(asset.get("sha256", ""))}"{provenance_attrs}>{content}</g>')
     out.append('</g><g id="encodings">')
     for encoding in model.get("encodings", []):
         out.append(f'<g id="{esc(encoding["id"])}" data-channel="{esc(encoding["channel"])}" data-legend-id="{esc(encoding["legend_id"])}"><desc>{esc(json.dumps(encoding, ensure_ascii=False, sort_keys=True))}</desc></g>')

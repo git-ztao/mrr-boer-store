@@ -16,10 +16,11 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from validate_abstract import validate
-from build_svg import build
+from build_svg import build, embed_assets
 from check_result import check, check_current_export
 from edit_svg import edit
 import contract_guard
+import matplotlib_chart as chart_engine
 import render_svg
 import svg_inspect
 
@@ -365,6 +366,65 @@ class RendererTests(unittest.TestCase):
             self.assertIn("SVG not found", report["error"])
             self.assertFalse((root / "x.pdf").exists())
             self.assertFalse((root / "x.png").exists())
+
+
+class GraphicalDataChartTests(unittest.TestCase):
+    @unittest.skipUnless(importlib.util.find_spec("matplotlib") is not None
+                         and importlib.util.find_spec("numpy") is not None,
+                         "matplotlib and numpy are required")
+    def test_source_data_chart_is_generated_embedded_and_traceable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            data = work / "data.csv"
+            data.write_text("group,value\nControl,1.0\nTreated,2.0\n", encoding="utf-8")
+            spec = work / "chart-spec.json"
+            spec.write_text(json.dumps({
+                "source_id": "S2", "width_in": 4.0, "height_in": 3.0,
+                "panels": [{"id": "result-chart", "chart_type": "bar", "x_field": "group",
+                            "y_field": "value", "x_label": "Group", "y_label": "Value"}],
+            }), encoding="utf-8")
+            chart_svg, chart_pdf, chart_png, mapping = (work / "chart.svg", work / "chart.pdf",
+                                                        work / "chart.png", work / "chart-mapping.json")
+            chart_engine.build_chart_files(data, spec, chart_svg, chart_pdf, chart_png, mapping)
+            mapping_data = json.loads(mapping.read_text(encoding="utf-8"))
+            self.assertIn(b"<svg", chart_svg.read_bytes()[:1000])
+            self.assertEqual(mapping_data["data_sha256"], hashlib.sha256(data.read_bytes()).hexdigest())
+            self.assertEqual(mapping_data["counters"]["marks"], 2)
+            model = valid_fixture()
+            model["assets"] = [{
+                "id": "result-chart", "path": str(chart_svg), "kind": "vector",
+                "source_refs": ["D1"], "sha256": hashlib.sha256(chart_svg.read_bytes()).hexdigest(),
+                "x": 620, "y": 250, "width": 220, "height": 160,
+                "data_mapping": {
+                    "data_path": str(data), "data_sha256": mapping_data["data_sha256"],
+                    "spec_path": str(spec), "mapping_path": str(mapping), "chart_type": "bar",
+                    "used_source_rows": mapping_data["used_source_rows"],
+                },
+            }]
+            errors, _ = validate(model)
+            self.assertEqual(errors, [])
+            embed_assets(model, work)
+            svg, _ = build(model)
+            self.assertIn('id="result-chart"', svg)
+            self.assertIn('data-source-data-sha256="' + mapping_data["data_sha256"] + '"', svg)
+            self.assertIn('data-chart-mapping="' + str(mapping) + '"', svg)
+            self.assertIn('id="result-chart-panel-result-chart-', svg)
+
+    def test_data_chart_asset_rejects_bad_provenance(self):
+        model = valid_fixture()
+        base = {"id": "chart", "path": "chart.svg", "kind": "vector", "source_refs": ["D1"],
+                "x": 620, "y": 250, "width": 220, "height": 160}
+        cases = [
+            dict(base, data_mapping={"data_path": "d.csv", "mapping_path": "m.json", "data_sha256": "short"}),
+            dict(base, kind="raster", data_mapping={"data_path": "d.csv", "mapping_path": "m.json", "data_sha256": "a" * 64}),
+            dict(base, source_refs=[], data_mapping={"data_path": "d.csv", "mapping_path": "m.json", "data_sha256": "a" * 64}),
+            dict(base, data_mapping={"data_path": "d.csv", "mapping_path": "m.json", "data_sha256": "a" * 64,
+                                     "used_source_rows": [0]}),
+        ]
+        for asset in cases:
+            model["assets"] = [asset]
+            errors, _ = validate(model)
+            self.assertTrue(any("data_mapping" in error for error in errors), errors)
 
 
 if __name__ == "__main__":

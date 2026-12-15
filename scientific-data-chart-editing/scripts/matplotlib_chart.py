@@ -44,7 +44,15 @@ TOP_KEYS = {
     "font_family", "font_size", "palette", "markers", "linestyles", "hash_salt",
     "title", "shared_x_label", "shared_y_label", "shared_legend",
     "shared_legend_loc", "shared_legend_title", "layout", "panels", "footnotes",
-    "metadata", "background", "axis_color",
+    "metadata", "background", "axis_color", "style_profile",
+}
+STYLE_PROFILE_KEYS = {
+    "schema_version", "name", "description", "font_family", "font_size", "palette",
+    "markers", "linestyles", "width_in", "height_in", "dpi", "background", "axis_color",
+}
+STYLE_INHERITED_KEYS = {
+    "font_family", "font_size", "palette", "markers", "linestyles", "width_in",
+    "height_in", "dpi", "background", "axis_color",
 }
 PANEL_COMMON = {"id", "chart_type", "title", "x_label", "y_label", "x_unit", "y_unit",
                 "annotations", "grid", "x_tick_rotation", "row_filter"}
@@ -321,7 +329,63 @@ def resolve_font(family, libs):
 
 # ---------- spec parsing ----------
 
-def parse_spec(path: Path, libs):
+def apply_style_profile(raw, spec_path, style_profile_override=None):
+    reference = style_profile_override if style_profile_override is not None else raw.get("style_profile")
+    if reference is None:
+        return None
+    if isinstance(reference, Path):
+        reference = str(reference)
+    if not isinstance(reference, str) or not reference.strip():
+        raise ChartError("style_profile must be a non-empty file path")
+    if style_profile_override is not None:
+        profile_path = Path(reference)
+        requested_by = "cli"
+    else:
+        profile_path = Path(reference)
+        if not profile_path.is_absolute():
+            profile_path = spec_path.parent / profile_path
+        requested_by = "spec"
+    profile_path = profile_path.resolve()
+    if profile_path == spec_path.resolve():
+        raise ChartError("style_profile must not point to the chart specification itself")
+    if not profile_path.is_file():
+        raise ChartError(f"style profile not found: {profile_path}")
+    profile_bytes = profile_path.read_bytes()
+    try:
+        profile = json.loads(profile_bytes.decode("utf-8-sig"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ChartError(f"style profile is not valid UTF-8 JSON: {exc}") from None
+    if not isinstance(profile, dict):
+        raise ChartError("style profile root must be a JSON object")
+    check_keys(profile, STYLE_PROFILE_KEYS, "style profile")
+    version = profile.get("schema_version", 1)
+    if isinstance(version, bool) or version != 1:
+        raise ChartError("style profile schema_version must be 1")
+    name = optional_string(profile.get("name"), "style profile name")
+    description = optional_string(profile.get("description"), "style profile description")
+    inherited, overridden = [], []
+    for key in sorted(STYLE_INHERITED_KEYS):
+        if key not in profile:
+            continue
+        if key in raw:
+            overridden.append(key)
+        else:
+            raw[key] = profile[key]
+            inherited.append(key)
+    if not inherited and not overridden:
+        raise ChartError("style profile must define at least one supported style key: "
+                         + ", ".join(sorted(STYLE_INHERITED_KEYS)))
+    return {
+        "used": True, "path": str(profile_path), "sha256": sha256_bytes(profile_bytes),
+        "bytes": len(profile_bytes), "schema_version": 1, "name": name,
+        "description": description, "requested_by": requested_by,
+        "spec_reference": raw.get("style_profile"),
+        "inherited_keys": inherited, "overridden_by_spec": overridden,
+        "precedence": "explicit values in the chart specification override style-profile defaults",
+    }
+
+
+def parse_spec(path: Path, libs, style_profile_override=None):
     path = Path(path)
     if not path.is_file():
         raise ChartError(f"specification file not found: {path}")
@@ -333,6 +397,7 @@ def parse_spec(path: Path, libs):
     if not isinstance(raw, dict):
         raise ChartError("specification root must be a JSON object")
     check_keys(raw, TOP_KEYS, "specification")
+    style_profile = apply_style_profile(raw, path, style_profile_override)
     check_color = make_color_checker(libs)
     check_marker = make_marker_checker(libs)
 
@@ -431,6 +496,7 @@ def parse_spec(path: Path, libs):
         "shared_legend_loc": shared_legend_loc, "shared_legend_title": shared_legend_title,
         "layout": layout_raw, "panels": panels, "footnotes": footnotes,
         "metadata": metadata, "background": background, "axis_color": axis_color,
+        "style_profile": style_profile,
     }
 
 
@@ -2239,6 +2305,7 @@ def build_mapping(config, table, render_result, output_records, svg_sha, dpi, cj
             "python": sys.version.split()[0],
         },
         "spec": {"path": config["path"], "sha256": config["sha256"]},
+        "style_profile": config.get("style_profile"),
         "source_id": config["source_id"], "data_sha256": table["sha256"],
         "sources": [source_record],
         "figure": {
@@ -2329,7 +2396,7 @@ def save_figure_outputs(fig, config, paths, dpi, libs):
 
 
 def build_chart_files(data_path: Path, spec_path: Path, svg_path: Path, pdf_path: Path, png_path: Path,
-                      mapping_path: Path, dpi_override=None):
+                      mapping_path: Path, dpi_override=None, style_profile_path=None):
     libs = require_libraries()
     OUTPUT_VERSIONS["matplotlib"] = libs["mpl"].__version__
     OUTPUT_VERSIONS["numpy"] = libs["np"].__version__
@@ -2339,7 +2406,7 @@ def build_chart_files(data_path: Path, spec_path: Path, svg_path: Path, pdf_path
     resolved = [str(p.resolve()) for p in (data_path, spec_path, svg_path, pdf_path, png_path, mapping_path)]
     if len(set(resolved)) != len(resolved):
         raise ChartError("data, spec, svg, pdf, png, and mapping paths must all be distinct files")
-    spec = parse_spec(spec_path, libs)
+    spec = parse_spec(spec_path, libs, style_profile_path)
     font_resolved = resolve_font(spec["font_family"], libs)
     table = read_table(data_path, spec["delimiter"])
     config = finalize_config(spec, len(spec["panels"]))
@@ -2381,6 +2448,8 @@ def build_chart_files(data_path: Path, spec_path: Path, svg_path: Path, pdf_path
     version = libs["mpl"].__version__
     command = (f"matplotlib_chart.py --data {data_path} --spec {spec_path} --svg {svg_path} "
                f"--pdf {pdf_path} --png {png_path} --mapping {mapping_path} --dpi {dpi}")
+    if config.get("style_profile"):
+        command += f" --style-profile {config['style_profile']['path']}"
     output_records = [
         {"format": "svg", "path": str(svg_path), "sha256": svg_hash, "bytes": svg_path.stat().st_size,
          "renderer": "matplotlib", "version": version, "command": command,
@@ -2458,9 +2527,12 @@ def main(argv=None):
     parser.add_argument("--mapping", required=True, type=Path)
     parser.add_argument("--report", type=Path, help="optional JSON build report")
     parser.add_argument("--dpi", type=float, default=None, help="optional PNG dpi override (72..1200)")
+    parser.add_argument("--style-profile", type=Path, default=None,
+                        help="optional reusable style-profile JSON; explicit spec style fields take precedence")
     args = parser.parse_args(argv)
     try:
-        result = build_chart_files(args.data, args.spec, args.svg, args.pdf, args.png, args.mapping, args.dpi)
+        result = build_chart_files(args.data, args.spec, args.svg, args.pdf, args.png, args.mapping,
+                                   args.dpi, style_profile_path=args.style_profile)
     except Exception as exc:
         message = str(exc) if isinstance(exc, ChartError) else f"{type(exc).__name__}: {exc}"
         if args.report:

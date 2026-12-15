@@ -13,6 +13,17 @@ python scripts/edit_svg.py --source /app/work/example.svg --operations examples/
 
 The builder fits CJK/long-token text, routes around unrelated entities, embeds the verified vector asset, and uses the same legend entry for the entity mark and legend swatch. `svg_inspect.py` records the real text/shape/group IDs before editing; for an input SVG whose targets lack IDs, create an explicit derived copy with `--output-with-ids /app/work/source-with-ids.svg`, use its `derived_copy.assigned_ids`, and pass that copy to `edit_svg.py --source`. The original is never overwritten; keep both hashes. The editor retains existing SVG/tspan IDs and editable text, reflows the changed label, and refuses unknown IDs or unreadable overflow. Quantitative length/area/position charts require explicit source-data-driven artwork; the generic entity style link is limited to color/shape/line/brightness.
 
+For an actual source-data result chart panel, the bundled adapter can create an editable SVG plus source mapping before embedding:
+
+```bash
+python scripts/matplotlib_chart.py \
+  --data examples/source-data.csv --spec examples/chart-spec.json \
+  --svg /app/work/result-chart.svg --pdf /app/work/result-chart.pdf \
+  --png /app/work/result-chart.png --mapping /app/work/result-chart-mapping.json
+```
+
+Then add `/app/work/result-chart.svg` to `abstract.json` as a `vector` asset inside the result panel, set `source_refs` to the data locator, and include `data_mapping` with the actual `data_path`, `data_sha256`, `mapping_path`, `chart_type`, and `used_source_rows`. `build_svg.py --embed-assets` inlines the chart and records its data provenance attributes. The CSV, chart spec, and mapping are synthetic interface fixtures only; never label a chart as evidence without source rows and units.
+
 To produce real PDF/PNG previews and a current render log from the edited example SVG:
 
 ```bash

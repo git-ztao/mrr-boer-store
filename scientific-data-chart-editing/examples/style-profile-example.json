@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "name": "Synthetic reusable style profile",
+  "description": "Illustrative defaults only; replace with journal or team requirements. Explicit style keys in a chart specification override this profile.",
+  "font_family": "DejaVu Sans",
+  "font_size": 10.5,
+  "palette": ["#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9"],
+  "markers": ["o", "s", "^", "D", "v", "P"],
+  "linestyles": ["-", "--", "-.", ":"],
+  "width_in": 7.2,
+  "height_in": 4.5,
+  "dpi": 300,
+  "background": "#ffffff",
+  "axis_color": "#222222"
+}

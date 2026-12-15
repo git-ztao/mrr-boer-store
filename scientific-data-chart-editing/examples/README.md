@@ -15,6 +15,7 @@ Files:
 
 - `synthetic-multipanel-data.csv`: 29 invented records (15 columns including a `panel` tag column) covering four panels via explicit `row_filter` selections: grouped bars with supplied symmetric errors (`a`), kinetics line with log y and supplied errors (`b`), grouped boxplots (`c`), and a 3×3 long-form heatmap (`d`).
 - `synthetic-multipanel-spec.json`: deterministic 2×2 multi-panel specification (shared figure title, panel titles/labels/units, log y with limits, annotations, panel legends, error labels, heatmap colorbar/value labels, synthetic footnote). Clearly marked `"metadata": {"synthetic": true}`.
+- `style-profile-example.json`: clearly labeled synthetic reusable style defaults (font, palette, markers, linestyles, figure defaults); explicit chart-spec style keys override it.
 - Generated outputs are **not packaged** because SVG/PDF/PNG bytes depend on the local matplotlib/font versions; running the adapter writes them plus the source-to-artist mapping at runtime.
 
 Run from the installed skill root:
@@ -38,9 +39,12 @@ python scripts/render_chart.py \
 python scripts/matplotlib_chart.py \
   --data examples/synthetic-multipanel-data.csv \
   --spec examples/synthetic-multipanel-spec.json \
+  --style-profile examples/style-profile-example.json \
   --svg /app/output/chart.svg --pdf /app/output/chart.pdf --png /app/output/chart.png \
   --mapping /app/output/data-mapping.json
 ```
+
+`--style-profile` is optional; the same defaults may instead be referenced by a spec `style_profile` path. The mapping's `style_profile` object records profile SHA-256, inherited keys, and keys overridden by explicit spec values.
 
 Official runtime omits `--strict` on the builder so layout warnings are recorded rather than blocking; `--strict` remains available for author checks (returns 2 on warnings after writing SVG/mapping). `render_svg.py --renderer auto` tries PyMuPDF, CairoSVG, Inkscape, rsvg-convert, then Playwright-Chromium; `render_chart.py --renderer auto` tries PyMuPDF, CairoSVG, then Inkscape (and retains explicit `--renderer command`). Either actual renderer creates real runtime exports and updates `data-mapping.json`; the package intentionally contains no rendered PDF/PNG.
 

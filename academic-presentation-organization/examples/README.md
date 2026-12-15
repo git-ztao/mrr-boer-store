@@ -10,12 +10,13 @@ cp examples/narrative_plan.json examples/qa_map.json /app/work/example/
 python -c "import base64,pathlib; pathlib.Path('/app/work/example/synthetic-image.png').write_bytes(base64.b64decode(pathlib.Path('examples/synthetic-image.png.b64').read_text()))"
 python scripts/contract_guard.py scaffold --case /input/case.json --result /app/output/result.json
 python scripts/specialized_check.py /app/work/example/narrative_plan.json --slides 2 --seconds 120 --qa /app/work/example/qa_map.json
+python scripts/export_sidecars.py --plan /app/work/example/narrative_plan.json --out-dir /app/output
 python scripts/deck_engine.py build --plan /app/work/example/narrative_plan.json --output /app/output/presentation.pptx --change-log /app/output/deck-build.json --audit /app/output/pptx-audit.json --require-notes
 python scripts/pptx_audit.py /app/output/presentation.pptx --json /app/output/final-pptx-audit.json --require-notes --strict-geometry
 python scripts/pptx_inspect.py /app/output/presentation.pptx --json /app/work/example/deck-inventory.json --full
 ```
 
-The builder requires the locally available `python-pptx` and Pillow (tested here with python-pptx 1.0.2); do not install them during a case. To use a supplied template, first run `pptx_inspect.py` on that template, then set top-level `template` to its actual path and select a layout by its exact unique name or zero-based index from `layout_catalog`. `pptx_inspect.py` also reports real per-slide shape IDs/names, picture pixel sizes, placeholders and notes presence for a starting deck.
+The builder requires the locally available `python-pptx` and Pillow (tested here with python-pptx 1.0.2); do not install them during a case. `export_sidecars.py` also writes `evidence_map.json`, `timing_summary.json`, and `sidecar-report.json`; it resolves `qa_path` from the plan, cross-checks question IDs against pages, and refuses to overwrite the supplied Q&A input. To use a supplied template, first run `pptx_inspect.py` on that template, then set top-level `template` to its actual path and select a layout by its exact unique name or zero-based index from `layout_catalog`. `pptx_inspect.py` also reports real per-slide shape IDs/names, picture pixel sizes, placeholders and notes presence for a starting deck.
 
 For source-preserving starting-deck work, inspect first, then use `deck_engine.py edit` or `adapt` instead of rebuilding. To exercise an atomic picture-media replacement on a copy of the built example without touching `/app/output/presentation.pptx`:
 

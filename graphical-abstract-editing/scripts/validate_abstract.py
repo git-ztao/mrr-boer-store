@@ -403,6 +403,26 @@ def validate(model):
             errors.append(f"{path}.sha256: expected lowercase SHA-256")
         if any(key in asset for key in GEOMETRY):
             check_box(asset, path)
+        data_mapping = asset.get("data_mapping")
+        if data_mapping is not None:
+            if asset.get("kind") != "vector":
+                errors.append(f"{path}.data_mapping: only a vector SVG asset may declare source-data provenance")
+            if not isinstance(data_mapping, dict):
+                errors.append(f"{path}.data_mapping: object required")
+            else:
+                for key in ("data_path", "mapping_path"):
+                    if not isinstance(data_mapping.get(key), str) or not data_mapping.get(key, "").strip():
+                        errors.append(f"{path}.data_mapping.{key}: non-empty path required")
+                if not re.fullmatch(r"[0-9a-f]{64}", str(data_mapping.get("data_sha256", ""))):
+                    errors.append(f"{path}.data_mapping.data_sha256: lowercase SHA-256 required")
+                if not isinstance(asset.get("source_refs"), list) or not asset.get("source_refs"):
+                    errors.append(f"{path}.data_mapping: source_refs must tie the chart to declared source/data locators")
+                if "used_source_rows" in data_mapping:
+                    rows = data_mapping["used_source_rows"]
+                    if not isinstance(rows, list) or any(not isinstance(row, int) or isinstance(row, bool) or row < 1 for row in rows):
+                        errors.append(f"{path}.data_mapping.used_source_rows: positive integer row numbers required")
+                if "chart_type" in data_mapping and (not isinstance(data_mapping["chart_type"], str) or not data_mapping["chart_type"].strip()):
+                    errors.append(f"{path}.data_mapping.chart_type: non-empty string required when supplied")
 
     for i, uncertainty in enumerate(uncertainties):
         if isinstance(uncertainty, dict):

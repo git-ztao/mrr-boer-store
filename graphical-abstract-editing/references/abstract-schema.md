@@ -57,6 +57,8 @@ Each legend has unique `id`, `label`, and optional `unit`, `entries`, and layout
 
 Assets have unique `id`, `path`, `kind` (`raster`, `vector`, `native`), `source_refs`, optional `sha256`, and layout fields. They represent supplied source figures or other real assets, not generated scientific evidence. Preserve source resolution/vector structure and attribution. Relative paths must remain valid in the delivered package.
 
+A quantified result panel may use a vector SVG generated from actual source data by `scripts/matplotlib_chart.py`. Add `data_mapping` to that asset with required `data_path` (non-empty), `mapping_path` (non-empty), and `data_sha256` (lowercase SHA-256), plus optional `spec_path`, `chart_type`, `used_source_rows` (positive integer physical row numbers), and notes. The asset must have nonempty `source_refs` tying it to declared data locators, and `kind` must be `vector`. `validate_abstract.py` checks this metadata shape; it does not re-read the referenced CSV or prove plotted values. Keep the chart spec and mapping alongside the generated SVG and record their hashes in the final change/source records.
+
 ## Uncertainties and changes
 
 Uncertainty records contain `id`, `kind`, `description`, optional `affected_ids`, `source_refs`, and `impact`. Change records contain `id`, `target_id`, `before`, `after`, `reason`, `source_refs`, and `kind` (`scientific`, `encoding`, `layout`, `asset`, `export`, or `repair`). Layout-only changes need not invent scientific evidence, but scientific changes do.

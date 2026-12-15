@@ -72,12 +72,13 @@ def output_paths(work, prefix="chart"):
     }
 
 
-def build_in_process(data_path, spec_path, paths, dpi=None):
+def build_in_process(data_path, spec_path, paths, dpi=None, style_profile=None):
     return mc.build_chart_files(data_path, spec_path, paths["svg"], paths["pdf"],
-                                paths["png"], paths["mapping"], dpi_override=dpi)
+                                paths["png"], paths["mapping"], dpi_override=dpi,
+                                style_profile_path=style_profile)
 
 
-def run_cli(data_path, spec_path, paths, report=None):
+def run_cli(data_path, spec_path, paths, report=None, style_profile=None):
     command = [
         sys.executable, str(SCRIPTS / "matplotlib_chart.py"),
         "--data", str(data_path), "--spec", str(spec_path),
@@ -86,6 +87,8 @@ def run_cli(data_path, spec_path, paths, report=None):
     ]
     if report is not None:
         command += ["--report", str(report)]
+    if style_profile is not None:
+        command += ["--style-profile", str(style_profile)]
     return subprocess.run(command, capture_output=True, text=True)
 
 
@@ -937,6 +940,109 @@ class MatplotlibChartFailureTests(unittest.TestCase):
             report_data = json.loads(report.read_text(encoding="utf-8"))
             self.assertEqual(report_data["status"], "failed")
             self.assertIn("missing columns in data: absent", report_data["error"])
+
+
+class StyleProfileTests(unittest.TestCase):
+    @unittest.skipUnless(HAS_MPL, "matplotlib and numpy are required")
+    def test_cli_style_profile_applies_defaults_and_records_precedence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            data = work / "data.csv"
+            write_text(data, "group,value\nA,1.0\nB,2.0\n")
+            profile = work / "profile.json"
+            write_json(profile, {
+                "schema_version": 1, "name": "Synthetic profile",
+                "font_size": 11.5, "palette": ["#111111", "#222222"],
+                "background": "#fefefe", "dpi": 240,
+            })
+            spec = {
+                "panels": [{"id": "a", "chart_type": "bar", "x_field": "group", "y_field": "value"}],
+                "palette": ["#0072B2", "#D55E00"],
+            }
+            spec_path = work / "spec.json"
+            write_json(spec_path, spec)
+            paths = output_paths(work)
+            completed = run_cli(data, spec_path, paths, style_profile=profile)
+            self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+            mapping = json.loads(paths["mapping"].read_text(encoding="utf-8"))
+            record = mapping["style_profile"]
+            self.assertTrue(record["used"])
+            self.assertEqual(record["requested_by"], "cli")
+            self.assertEqual(record["name"], "Synthetic profile")
+            self.assertEqual(record["sha256"], sha(profile))
+            self.assertIn("font_size", record["inherited_keys"])
+            self.assertIn("dpi", record["inherited_keys"])
+            self.assertIn("palette", record["overridden_by_spec"])
+            self.assertNotIn("palette", record["inherited_keys"])
+            # Explicit spec palette wins; inherited background/dpi are applied.
+            self.assertEqual(mapping["figure"]["font_size"], 11.5)
+            self.assertEqual(mapping["figure"]["background"], "#fefefe")
+            self.assertEqual(mapping["figure"]["dpi"], 240)
+            used_palette = {mark["series"]["style"]["color"] for mark in mapping["marks"]}
+            self.assertTrue(used_palette.issubset({"#0072B2", "#D55E00"}))
+            assert_real_outputs(self, paths)
+            assert_mapping_matches_outputs(self, paths, mapping)
+
+    @unittest.skipUnless(HAS_MPL, "matplotlib and numpy are required")
+    def test_spec_relative_style_profile_and_explicit_override(self):
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            data = work / "data.csv"
+            write_text(data, "group,value\nA,1.0\nB,2.0\n")
+            profile = work / "profile.json"
+            write_json(profile, {
+                "font_size": 12.0, "background": "#fafafa", "palette": ["#123456", "#654321"],
+            })
+            spec = {
+                "style_profile": "profile.json",
+                "background": "#ffffff",
+                "panels": [{"id": "a", "chart_type": "bar", "x_field": "group", "y_field": "value"}],
+            }
+            spec_path = work / "spec.json"
+            write_json(spec_path, spec)
+            paths = output_paths(work)
+            result = build_in_process(data, spec_path, paths)
+            self.assertEqual(result["status"], "ok")
+            mapping = json.loads(paths["mapping"].read_text(encoding="utf-8"))
+            record = mapping["style_profile"]
+            self.assertEqual(record["requested_by"], "spec")
+            self.assertEqual(record["spec_reference"], "profile.json")
+            self.assertIn("font_size", record["inherited_keys"])
+            self.assertIn("background", record["overridden_by_spec"])
+            self.assertEqual(mapping["figure"]["background"], "#ffffff")
+            self.assertEqual(mapping["figure"]["font_size"], 12.0)
+            self.assertNotIn("style_profile", mapping["figure"])
+
+    @unittest.skipUnless(HAS_MPL, "matplotlib and numpy are required")
+    def test_style_profile_failures_are_clear_and_atomic(self):
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            data = work / "data.csv"
+            write_text(data, "group,value\nA,1.0\nB,2.0\n")
+            spec = {
+                "style_profile": "profile.json",
+                "panels": [{"id": "a", "chart_type": "bar", "x_field": "group", "y_field": "value"}],
+            }
+            spec_path = work / "spec.json"
+            write_json(spec_path, spec)
+            paths = output_paths(work)
+            paths["svg"].write_text("PRE-EXISTING-SENTINEL", encoding="utf-8")
+            profile = work / "profile.json"
+            write_json(profile, {"not_a_style_key": 1})
+            with self.assertRaisesRegex(mc.ChartError, r"unsupported key"):
+                build_in_process(data, spec_path, paths)
+            self.assertEqual(paths["svg"].read_text(encoding="utf-8"), "PRE-EXISTING-SENTINEL")
+            self.assertFalse(paths["mapping"].exists())
+            profile.write_text("{not json", encoding="utf-8")
+            with self.assertRaisesRegex(mc.ChartError, r"style profile is not valid UTF-8 JSON"):
+                build_in_process(data, spec_path, paths)
+            profile.unlink()
+            with self.assertRaisesRegex(mc.ChartError, r"style profile not found"):
+                build_in_process(data, spec_path, paths)
+            spec["style_profile"] = "spec.json"
+            write_json(spec_path, spec)
+            with self.assertRaisesRegex(mc.ChartError, r"must not point to the chart specification itself"):
+                build_in_process(data, spec_path, paths)
 
 
 if __name__ == "__main__":

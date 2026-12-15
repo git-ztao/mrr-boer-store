@@ -43,7 +43,7 @@ Arrow direction must match evidence. Inhibition, promotion, binding, transport, 
 
 For each encoding record channel, exact data reference, unit, scale, domain/range, and legend. Preserve zero baselines where relevant and avoid area/length distortions. Do not turn arbitrary icon size into an unintended quantitative encoding. If icon size is not data-driven, keep it consistent or explicitly decorative in the design record.
 
-Color must agree between mark and legend and remain interpretable under common color-vision differences and grayscale. Add shape, line style, labels, or patterns where needed. Do not encode more dimensions than the evidence supports. Keep units/conditions adjacent to the result and use actual supplied data for charts. No statistical analysis is performed by this skill.
+Color must agree between mark and legend and remain interpretable under common color-vision differences and grayscale. Add shape, line style, labels, or patterns where needed. Do not encode more dimensions than the evidence supports. Keep units/conditions adjacent to the result and use actual supplied data for charts. For a quantitative result panel, generate an editable vector chart from the actual table using `matplotlib_chart.py` and embed it as an asset with `data_mapping`; the chart spec's source rows, units, error labels, and categories must come from the case material. No statistical analysis is performed by this skill.
 
 ## 5. Compose the single page
 
